@@ -111,7 +111,7 @@ Object.assign(VENUES, {
     sport: 'cricket', city: 'KOLKATA', mood: 'T20 under lights', bgL: 0.17, field: { rx: 63, ry: 69 }, ball: 'white', screen: '#101116',
     sky: { top: '#0a0f26', mid: '#18214c', horizon: '#4d4262', cloud: '#1a2250', cloudShade: '#141b42', cover: 0.12, sun: '#000000', stars: 1, glow: '#cf8a4c' },
     sun: { dir: [0.12, 0.95, 0.25], color: '#f6f4ff' }, air: '#1c2146', fog: [140, 360], skyCol: '#05070f',
-    court: { surf: 3, a: '#3c7a34', b: '#48893c', out: '#3c7a34', worn: '#b9a77a', worn2: '#7f6c48', line: '#f1f0ea', stripe: 3.2, detailM: 1.6, pitch: '#cdb68a', pitch2: '#ad9466', live: 0.12, circle: 27.43 },
+    breeze: { x: 1.5, y: 1.2 }, lampGlow: 1.0, court: { surf: 3, mow: 2, a: '#3c7a34', b: '#48893c', out: '#3c7a34', worn: '#b9a77a', worn2: '#7f6c48', line: '#f1f0ea', stripe: 3.2, detailM: 1.6, pitch: '#cdb68a', pitch2: '#ad9466', live: 0.12, circle: 27.43 },
     shadow: null, pool: 0.12,
     stands: { seat: '#25305a', seat2: '#2a3666', riser: '#363f63', aisle: '#4f5878', wall: '#141c3c', trim: '#7fa8d8', roof: '#141a33', roofUnder: '#0e1328', rows: 16 },
     crowd: [['#e9e6e0', 3], ['#c9ced8', 2], ['#3d6fb3', 2.5], ['#2a3f73', 2], ['#9fb4d0', 1.5], ['#d29a55', 1], ['#7a4f8f', 0.6], ['#2a2f3d', 2]],
@@ -123,7 +123,7 @@ Object.assign(VENUES, {
     sport: 'cricket', city: 'LONDON NW8', mood: 'Test match, cloud cover', bgL: 0.24, field: { rx: 61, ry: 67 }, ball: 'red', screen: '#f2efe6',
     sky: { top: '#8696ab', mid: '#b1bac4', horizon: '#dcdcd5', cloud: '#eeeee9', cloudShade: '#c6cacd', cover: 0.72, sun: '#fff6e2', stars: 0 },
     sun: { dir: [-0.45, 0.72, 0.52], color: '#f3f1e8' }, air: '#c8ccc6', fog: [140, 360], skyCol: '#3a4d41',
-    court: { surf: 3, a: '#4a873c', b: '#589846', out: '#4a873c', worn: '#b3a37a', worn2: '#7d6c4b', line: '#f1f0ea', stripe: 3.0, detailM: 1.6, pitch: '#b9ae80', pitch2: '#9a8d5e', live: 0.6, circle: 0 },
+    breeze: { x: -1.8, y: 0.8 }, court: { surf: 3, a: '#4a873c', b: '#589846', out: '#4a873c', worn: '#b3a37a', worn2: '#7d6c4b', line: '#f1f0ea', stripe: 3.0, detailM: 1.6, pitch: '#b9ae80', pitch2: '#9a8d5e', live: 0.6, circle: 0 },
     shadow: { c: 40, soft: 2.0, k: 0.22 },
     stands: { seat: '#d9d3c3', seat2: '#cfc8b6', riser: '#e8e3d6', aisle: '#bdb6a3', wall: '#2c4a38', trim: '#ece6d2', roof: '#d6d0c0', roofUnder: '#8a8a82', rows: 13 },
     crowd: [['#efe9dc', 3], ['#cfc8bb', 2], ['#a9b4bf', 2], ['#3c4652', 2], ['#c79a92', 1.2], ['#b3a07e', 1.5], ['#5e6d62', 2], ['#8a3f3a', 0.6]],
@@ -147,7 +147,7 @@ Object.assign(VENUES, {
     sport: 'cricket', city: 'MELBOURNE', mood: 'Test match, hot clear day', bgL: 0.22, field: { rx: 66, ry: 72 }, ball: 'red', screen: '#f2efe6',
     sky: { top: '#3f7fc8', mid: '#86b3df', horizon: '#dbe6ea', cloud: '#f7f7f4', cloudShade: '#dfe5ea', cover: 0.18, sun: '#fff4dc', stars: 0 },
     sun: { dir: [0.35, 0.86, 0.3], color: '#fff6e6' }, air: '#c9d6de', fog: [140, 380], skyCol: '#4f6178',
-    court: { surf: 3, a: '#4f8f3c', b: '#5c9e46', out: '#4f8f3c', worn: '#c2b088', worn2: '#8b7650', line: '#f1f0ea', stripe: 3.4, detailM: 1.6, pitch: '#d3bf92', pitch2: '#b29b6c', live: 0.22, circle: 0 },
+    breeze: { x: 2.2, y: -0.6 }, court: { surf: 3, mow: 1, a: '#4f8f3c', b: '#5c9e46', out: '#4f8f3c', worn: '#c2b088', worn2: '#8b7650', line: '#f1f0ea', stripe: 3.4, detailM: 1.6, pitch: '#d3bf92', pitch2: '#b29b6c', live: 0.22, circle: 0 },
     shadow: { c: 46, soft: 1.5, k: 0.3 },
     stands: { seat: '#2b3a5a', seat2: '#30416a', riser: '#4a5470', aisle: '#69728a', wall: '#1d2a48', trim: '#d9dde6', roof: '#e2e4e8', roofUnder: '#6f7686', rows: 17 },
     crowd: [['#efeae0', 3], ['#d8d3c8', 2], ['#3a5f9e', 2], ['#9fb4d0', 1.5], ['#c9a98a', 1.5], ['#e2d29a', 0.6], ['#3a4250', 2], ['#7d8fa8', 1.5]],
@@ -172,7 +172,7 @@ Object.assign(VENUES, {
     sport: 'cricket', city: 'BRIDGETOWN', mood: 'T20 at sunset, lights on', bgL: 0.2, field: { rx: 64, ry: 68 }, ball: 'white', screen: '#101116',
     sky: { top: '#5d6a9e', mid: '#a58fb0', horizon: '#f2c7a6', cloud: '#f6d9c4', cloudShade: '#b994a4', cover: 0.25, sun: '#ffcf94', stars: 0 },
     sun: { dir: [0.8, 0.2, -0.55], color: '#ffd6b0' }, air: '#c49a9a', fog: [140, 380], skyCol: '#2c4a3a',
-    court: { surf: 3, a: '#4f9a3a', b: '#5cab44', out: '#4f9a3a', worn: '#c9b98a', worn2: '#8a7550', line: '#f1f0ea', stripe: 3.0, detailM: 1.6, pitch: '#e0cfa0', pitch2: '#c2ad7a', live: 0.08, circle: 27.43 },
+    breeze: { x: 2.6, y: 1.0 }, lampGlow: 0.5, court: { surf: 3, mow: 2, a: '#4f9a3a', b: '#5cab44', out: '#4f9a3a', worn: '#c9b98a', worn2: '#8a7550', line: '#f1f0ea', stripe: 3.0, detailM: 1.6, pitch: '#e0cfa0', pitch2: '#c2ad7a', live: 0.08, circle: 27.43 },
     shadow: null, pool: 0.08,
     stands: { seat: '#3b7f9a', seat2: '#4a8fa8', riser: '#d9d2c0', aisle: '#a8a294', wall: '#1f5a6a', trim: '#f2ece0', roof: '#e9a091', roofUnder: '#5a4a48', rows: 9, bank: '#4f9a3a' },
     crowd: [['#f2ece0', 2.5], ['#3fa7d6', 2], ['#e76f8a', 1.5], ['#2a9d8f', 1.5], ['#8e5ea2', 1], ['#264653', 2], ['#d9c8a9', 1.5], ['#c1121f', 0.6]],
@@ -197,7 +197,7 @@ Object.assign(VENUES, {
     sport: 'cricket', city: 'CAPE TOWN', mood: 'Test match, clear afternoon', bgL: 0.24, field: { rx: 64, ry: 70 }, ball: 'red', screen: '#f2efe6',
     sky: { top: '#3d7cc6', mid: '#86b3df', horizon: '#dde6ea', cloud: '#fbfaf6', cloudShade: '#dfe5ea', cover: 0.14, sun: '#fff4dc', stars: 0 },
     sun: { dir: [0.4, 0.8, 0.45], color: '#fff6e6' }, air: '#cfdbe2', fog: [140, 380], skyCol: '#4f6a52',
-    court: { surf: 3, a: '#4c8f3b', b: '#5aa046', out: '#4c8f3b', worn: '#bfae84', worn2: '#86724d', line: '#f1f0ea', stripe: 3.2, detailM: 1.6, pitch: '#ccb47e', pitch2: '#ab9566', live: 0.4, circle: 0 },
+    breeze: { x: -2.4, y: -1.2 }, court: { surf: 3, mow: 1, a: '#4c8f3b', b: '#5aa046', out: '#4c8f3b', worn: '#bfae84', worn2: '#86724d', line: '#f1f0ea', stripe: 3.2, detailM: 1.6, pitch: '#ccb47e', pitch2: '#ab9566', live: 0.4, circle: 0 },
     shadow: { c: 44, soft: 1.5, k: 0.28 },
     stands: { seat: '#25476b', seat2: '#2a5078', riser: '#d9d4c6', aisle: '#a8a294', wall: '#1d3a57', trim: '#e9e6dc', roof: '#e4e2dc', roofUnder: '#6f7686', rows: 11, bank: '#4f9443' },
     crowd: [['#f2ede2', 3], ['#3f7a52', 2], ['#e5c85a', 1.5], ['#2a4f7a', 2], ['#d9d3c6', 2], ['#9fb4d0', 1.5], ['#3c4652', 1.5], ['#b9a27a', 0.8]],
@@ -209,7 +209,7 @@ Object.assign(VENUES, {
     sport: 'cricket', city: 'DHARAMSALA', mood: 'Test match, mountain light', bgL: 0.24, field: { rx: 64, ry: 70 }, ball: 'red', screen: '#f2efe6',
     sky: { top: '#2f6fc8', mid: '#7fb0e6', horizon: '#dbe7f0', cloud: '#fbfbf8', cloudShade: '#dde4ec', cover: 0.16, sun: '#fff6e6', stars: 0 },
     sun: { dir: [0.3, 0.85, 0.42], color: '#fffaf0' }, air: '#d3e0ea', fog: [140, 380], skyCol: '#36513e',
-    court: { surf: 3, a: '#4f9a42', b: '#5dab4d', out: '#4f9a42', worn: '#c4b286', worn2: '#89744f', line: '#f1f0ea', stripe: 3.0, detailM: 1.6, pitch: '#d2bc88', pitch2: '#b19b6a', live: 0.25, circle: 0 },
+    breeze: { x: 1.8, y: -1.4 }, court: { surf: 3, mow: 1, a: '#4f9a42', b: '#5dab4d', out: '#4f9a42', worn: '#c4b286', worn2: '#89744f', line: '#f1f0ea', stripe: 3.0, detailM: 1.6, pitch: '#d2bc88', pitch2: '#b19b6a', live: 0.25, circle: 0 },
     shadow: { c: 44, soft: 1.4, k: 0.3 },
     stands: { seat: '#2d5aa8', seat2: '#2a52a0', riser: '#d8d2c4', aisle: '#a8a294', wall: '#24364f', trim: '#ece8de', roof: '#5f6f86', roofUnder: '#3a4048', rows: 10, bank: '#55a048', bays: ['#2d5aa8', '#e0b23c', '#2f8f6a', '#4f7fc0', '#7a4fa0'] },
     crowd: [['#f3eee4', 3], ['#2d5aa8', 2], ['#e0b23c', 1.2], ['#3c4652', 2], ['#d9d3c6', 2], ['#8fb3d9', 1.5], ['#2f8f6a', 1], ['#a87fb8', 0.6]],
@@ -405,7 +405,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     uShadow: { value: sh ? new THREE.Vector4(...new THREE.Vector2(sunV.x, -sunV.z).normalize().toArray(), sh.c, realSky && AT.shadowSoft ? AT.shadowSoft : sh.soft) : new THREE.Vector4(0, 0, 1e4, 1) }, uShadowK: { value: sh ? (realSky && AT.shadowK != null ? AT.shadowK : sh.k) : 0 }, uEnds: { value: 1 },
     tPitch: { value: pitchTex }, cP: { value: C(cs.pitch || cs.a) }, cP2: { value: C(cs.pitch2 || cs.a) }, uLive: { value: cs.live || 0 }, uCircle: { value: cs.circle || 0 },
     uCourt: { value: CR ? new THREE.Vector4(10.06, 1.32, 1.83, 1.22) : new THREE.Vector4(Lc, K.W, K.WD, K.svc) }, uFence: { value: new THREE.Vector2(FX, FY) }, uStripe: { value: cs.stripe }, uDetailK: { value: 1 / cs.detailM },
-    uPool: { value: V.pool || 0 }, uSheen: { value: cs.sheen ?? 1 }, ...fogU, ...gradeU,
+    uPool: { value: V.pool || 0 }, uSheen: { value: cs.sheen ?? 1 }, uMow: { value: new THREE.Vector2(cs.mow || 0, cs.mowView ?? 0.3) }, uBnd: { value: BND }, ...fogU, ...gradeU,
     ...(PS ? { tPS: { value: null }, uPM0: { value: new THREE.Matrix4() }, uPM1: { value: new THREE.Matrix4() }, uPSK: { value: PSK }, uPSoft: { value: (AT.overcast ? 2.6 : 1.1) / Q.shadowRes } } : {}),
     ...(NS ? { uNet: { value: new THREE.Vector4(K.netH, K.postH, K.stickX, 6.4) }, uNetK: { value: NSK } } : {})
   };
@@ -413,7 +413,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     uniforms: courtU,
     vertexShader: `varying vec2 vP; varying vec3 vW;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vP = vec2(w.x, -w.z); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D tDetail, tWear, tPitch; uniform vec3 cP, cP2; uniform float uLive, uCircle; uniform float uAmbK, uDirK; uniform float uSurf, uFlat, uShadowK, uEnds, uStripe, uDetailK, uPool, uSheen, uFogN, uFogF;
+    fragmentShader: `uniform sampler2D tDetail, tWear, tPitch; uniform vec3 cP, cP2; uniform float uLive, uCircle, uBnd; uniform vec2 uMow; uniform float uAmbK, uDirK; uniform float uSurf, uFlat, uShadowK, uEnds, uStripe, uDetailK, uPool, uSheen, uFogN, uFogF;
       uniform vec3 cA, cB, cOut, cWorn, cWorn2, cLine, uSun, uSunC, uSky, uFogC; uniform vec4 uShadow, uCourt; uniform vec2 uFence;
       varying vec2 vP; varying vec3 vW;
       ${GRADE_GLSL}
@@ -454,7 +454,7 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
         if (uCircle > 0.0) {
           float o = q.y < S ? q.x - uCircle : length(q - vec2(0.0, S)) - uCircle;
           float t = q.y < S ? p.y : sign(p.y) * (S + uCircle * atan(q.x, q.y - S));
-          d = min(d, max(abs(o) - 0.06, (fract(t / 2.6) - 0.35) * 2.0));
+          d = min(d, max(abs(o) - 0.06, (abs(fract(t / 2.6) - 0.5) - 0.175) * 2.6));   // a dash in the middle of each 2.6 m: no jump at the wrap (fwidth there drew a cross tick on every dash)
         }
         return d;
       }
@@ -484,10 +484,24 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
           col = mix(col, cWorn2, wr.g * 0.30 * dk);
           col *= 1.0 + (v1 * 0.10 * (1.0 - w * 0.5) + v2 * 0.05 + (dt.g - 0.5) * 0.06) * dk;
         } else if (uSurf > 2.5) {                // cricket: mown outfield, the paler square, and the strip with its own life
-          float s = sin(vP.y / uStripe * 3.14159);
-          col = mix(cA, cB, smoothstep(-0.25, 0.25, s)) * (1.0 + (dt.g - 0.5) * 0.22 + v1 * 0.16 + v2 * 0.08);
+          // the mowing (Sixes quality pass, 2026-11-19): the ground's pattern (uMow.x: 0 bands across the pitch, 1 a check, 2 diagonal
+          // bands), and the stripes' strength follows the view, as on a broadcast: strongest looking along the mowing at a distance, softer
+          // across it and close by (uMow.y: how much); they never fade out
+          vec2 mp = uMow.x > 1.5 ? vec2(vP.x + vP.y, vP.y - vP.x) * 0.7071 : vP, ax = uMow.x > 1.5 ? vec2(-0.7071, 0.7071) : vec2(0.0, 1.0);
+          float sw = uStripe * (uMow.x > 0.5 && uMow.x < 1.5 ? 2.2 : 1.0), s = sin(mp.y / sw * 3.14159); if (uMow.x > 0.5 && uMow.x < 1.5) s *= sign(sin(mp.x / sw * 3.14159) + 1e-4);   // a check: squares about 7 m
+          float band = smoothstep(-0.25, 0.25, s); vec2 ev = vec2(cameraPosition.x - vW.x, vW.z - cameraPosition.z); float evl = length(ev);
+          float kv = 1.0 + uMow.y * (abs(dot(ev / max(evl, 1e-3), ax)) * (0.4 + 0.6 * smoothstep(4.0, 40.0, evl)) * 2.0 - 0.8);
+          if (uMow.x > 0.5 && uMow.x < 1.5) kv *= 0.6;   // a check reads louder than bands: softer
+          col = mix(cA, cB, 0.5 + (band - 0.5) * kv) * (1.0 + (dt.g - 0.5) * 0.22 + v1 * 0.16 + v2 * 0.08);
           float sq = 1.0 - smoothstep(-0.6, 0.6, bx(vP, vec2(0.0), vec2(9.0, 13.5)));
           col = mix(col, col * vec3(1.07, 1.05, 0.9), sq * 0.6);
+          col *= 1.0 + sq * 0.035 * sign(sin(vP.x / 1.52 * 3.14159) + 1e-4) * (ev.x / max(evl, 1e-3));   // the square, mown along the pitch
+          // the bowlers' run-ups: a worn track behind each popping crease, just off the stumps' line, thinning out up the run
+          float ay = abs(vP.y), rx = abs(vP.x - 0.45 - (ay - 11.0) * 0.02), ru = step(11.1, ay) * (1.0 - smoothstep(12.5, 21.0, ay)) * (1.0 - smoothstep(0.3, 0.6 + (ay - 11.0) * 0.02, rx));
+          ru *= smoothstep(0.25, 0.75, ru * (0.75 + v1 * 0.5 + (dt.g - 0.5) * 0.8));
+          col = mix(col, mix(cA, cWorn, 0.4) * 1.04, ru * 0.45); col = mix(col, cWorn2, ru * smoothstep(13.0, 11.2, ay) * 0.35);
+          // past the rope: the unmown strip to the boards, a deeper green with no stripes
+          if (uBnd > 0.0) { float rim = smoothstep(uBnd + 0.25, uBnd + 0.9, length(vP)); col = mix(col, mix(cA, cB, 0.5) * vec3(0.86, 0.9, 0.86) * (1.0 + v1 * 0.12), rim); }
           vec3 pd = texture2D(tPitch, vP / 2.2).rgb, pd2 = texture2D(tPitch, vP / 7.0 + 0.3).rgb;
           float strip = 1.0 - smoothstep(-0.03, 0.03, bx(vP, vec2(0.0), vec2(1.52, 11.0)));
           float edge = 1.0 - smoothstep(0.0, 0.22, bx(vP, vec2(0.0), vec2(1.52, 11.0)));      // a thin worn edge round the strip
@@ -992,6 +1006,10 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     // sightscreens behind each end, beyond the boundary: flat colour, unlit, the ball's backdrop (SIXES-SPEC 3)
     const sc = []; const scC = C(V.screen);
     for (const e of [-1, 1]) { const g = new THREE.BoxGeometry(14, 7.5, 0.4); g.translate(0, 3.75 + 0.3, -e * (HY + 0.6)); sc.push(paint(clean(g), scC)); }
+    // a frame round each screen and its legs (Sixes quality pass, 2026-11-19: it read as a flat slab); the face the ball shows against is unchanged
+    { const dark = scC.r + scC.g + scC.b < 1.2, frC = dark ? C(S.trim).lerp(air, 0.25) : C('#3d464b').lerp(air, 0.15);
+      for (const e of [-1, 1]) { const z = -e * (HY + 0.6 + 0.08), f = new THREE.BoxGeometry(14.5, 8.0, 0.36); f.translate(0, 3.75 + 0.3, z); sc.push(paint(clean(f), frC));
+        for (const x of [-6.4, -2.2, 2.2, 6.4]) { const l = new THREE.BoxGeometry(0.22, 0.4, 0.5); l.translate(x, 0.2, z); sc.push(paint(clean(l), frC)); } } }
     flatGeos.push(...sc);   // in the flat mesh (cricket grounds never turn with the ends)
   }
   let pylonMesh = null;
@@ -1004,6 +1022,21 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
       const g = new THREE.BoxGeometry(9, 4.5, 0.6); g.rotateX(0.5); g.rotateY(Math.atan2(-x, y)); g.translate(x, h + 1.5, -y); lamps.push(clean(g));
     }
     const pyC = C(V.sky.stars ? '#fff8e8' : '#e8ecf0'); lamps.forEach(x => flatGeos.push(paint(x, pyC)));
+    // the lamps lit (Sixes quality pass, 2026-11-19): a soft glow round each lamp bank on a ground that plays under lights (V.lampGlow:
+    // the strength). Quads facing the middle, added light, one draw call; none on a day ground
+    if (V.lampGlow && typeof document !== 'undefined') {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const gx = cv.getContext('2d'), gr = gx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,250,236,1)'); gr.addColorStop(0.18, 'rgba(255,244,220,0.55)'); gr.addColorStop(0.5, 'rgba(255,236,205,0.14)'); gr.addColorStop(1, 'rgba(255,230,200,0)');
+      gx.fillStyle = gr; gx.fillRect(0, 0, 64, 64);
+      const gt = track(new THREE.CanvasTexture(cv)); gt.colorSpace = THREE.SRGBColorSpace;
+      const quads = [];
+      for (let k = 0; k < n; k++) {
+        const a = (k + 0.5) / n * Math.PI * 2 + (n === 4 ? 0 : 0.2), x = Math.cos(a) * (HX + TOP_O + 6), y = Math.sin(a) * (HY + TOP_O + 6), h = TOP_Z + 34, l = Math.hypot(x, y);
+        const g = new THREE.PlaneGeometry(30, 18); g.rotateY(Math.atan2(-x, y)); g.translate(x - x / l * 1.2, h + 1.5, -(y - y / l * 1.2)); quads.push(g);
+      }
+      const gm = track(new THREE.MeshBasicMaterial({ map: gt, color: new THREE.Color(1, 1, 1).multiplyScalar(V.lampGlow), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      const gmesh = new THREE.Mesh(track(mergeGeometries(quads)), gm); gmesh.name = 'lampGlow'; gmesh.renderOrder = 4; props.add(gmesh); quads.forEach(g => g.dispose());
+    }
   }
   let netsMesh = null, backNet = null;
   if (V.nets) {
@@ -1155,6 +1188,22 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     }
   }
   let flagU = null;
+  // the Sixes stadiums (quality pass, 2026-11-19): flags on poles along the top of the side stands, in a light air (V.breeze, sim frame:
+  // presentation only, the sim has no wind there; soft, so it never reads as Wellington's crosswind). Same shader, no draw call
+  if (CR && !V.windFlags && !V.bank && V.breeze && ROWS > 0) {
+    const WD = { x: V.breeze.x, y: -V.breeze.y }, wl = Math.hypot(WD.x, WD.y) || 1, wx = WD.x / wl, wy = WD.y / wl, yaw = Math.atan2(wy, wx);
+    const cols = (V.flagCols || [S.trim, S.seat, S.wall, '#f4f1e8']).map(c => C(c).lerp(air, 0.2)), pole = layer('#d9dcde', 4), pts = ring(TOP_O + 0.2), z0 = TOP_Z + 1.6;
+    flagU = { uTime: { value: 0 }, uFlagN: { value: new THREE.Vector3(wy, 0, wx) }, uGust: { value: Math.min(0.7, wl / 5) } };
+    pts.forEach((q, i) => {
+      if (i % (phone ? 4 : 3) || Math.abs(q[0]) < HX * 0.42 || isOpen(i)) return;   // the sides only: never behind the sightscreens
+      const h = 3.2 + rnd(i + 940) * 0.8; cyl('bg', pole, q[0], q[1], z0, 0.06, h, 5).userData.side = sideOf(q[0], q[1]);
+      const g = new THREE.PlaneGeometry(2.2, 1.25, 8, 1);
+      g.translate(1.1, 0, 0); g.rotateY(yaw); const w = v3(q[0], q[1], z0 + h - 0.65); g.translate(w.x, w.y, w.z);
+      const pg = paint(clean(g), cols[(i / (phone ? 4 : 3) | 0) % cols.length]); pg.setAttribute('aFlag', new THREE.BufferAttribute(new Float32Array(pg.attributes.position.count), 1));
+      const pp = pg.attributes.position, af = pg.attributes.aFlag; for (let k = 0; k < pp.count; k++) af.setX(k, Math.max(0, Math.min(1, ((pp.getX(k) - w.x) * wx + (-(pp.getZ(k) - w.z)) * wy) / 2.2)));
+      flatGeos.push(pg);
+    });
+  }
   if (V.windFlags) {
     // Wellington: flags round the top of the bank, all streaming the way the wind blows (the sim's wind, cfg.wind). They ripple in the flat
     // mesh's vertex shader (aFlag: 0 at the pole, 1 at the tip), so they cost no draw call. Never on the ends behind the sightscreens
@@ -1375,6 +1424,18 @@ export function buildVenue(THREE, surfaceKey, cfg, opts = {}) {
     }
     const winC = layer('#f3d995', 4).lerp(nearC, 0.35);
     far.forEach(x => flatGeos.push(paint(x, farC))); near.forEach(x => flatGeos.push(paint(x, nearC))); win.forEach(x => flatGeos.push(paint(x, winC)));
+  }
+  if (CR) {
+    // the land round the ground (Sixes quality pass, 2026-11-19): the high read cameras looked down past the stands into the clear colour, a
+    // grey void. A flat ring under everything from just outside the bowl, the skyline's near colour fading into the air 15-70 m out
+    const rIn = R0 + TOP_O + 1, rOut = 420, NA = phone ? 48 : 72, radii = [rIn, rIn + 15, rIn + 40, rIn + 70, rOut], P = [], Cc = [], N3 = [];
+    const land = C(V.skyCol || '#5b6e62').multiplyScalar(0.9).lerp(air, realSky && AT.night ? 0.08 : 0.22), colR = r => land.clone().lerp(air, Math.min(1, Math.max(0, (r - rIn - 15) / 55)));   // land just outside the stands, the air from 70 m out (the skyline and the title view keep their sky)
+    for (let ia = 0; ia < NA; ia++) for (let ir = 0; ir < radii.length - 1; ir++) {
+      const t0 = ia / NA * 2 * Math.PI, t1 = (ia + 1) / NA * 2 * Math.PI, q = [[t0, radii[ir]], [t1, radii[ir]], [t1, radii[ir + 1]], [t0, radii[ir + 1]]];
+      for (const k of [0, 2, 1, 0, 3, 2]) { const [t, r] = q[k], w = v3(Math.cos(t) * r, Math.sin(t) * r, -0.25), c = colR(r); P.push(w.x, w.y, w.z); Cc.push(c.r, c.g, c.b); N3.push(0, 1, 0); }
+    }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('normal', new THREE.Float32BufferAttribute(N3, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
+    flatGeos.push(lg);
   }
   if (flatGeos.length) {   // the skyline, the lamps and the sightscreens: unlit, no fog, one draw call
     if (flagU) for (const g of flatGeos) if (!g.attributes.aFlag) g.setAttribute('aFlag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
