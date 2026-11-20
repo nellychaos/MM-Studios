@@ -54,7 +54,9 @@ async function pickAim(policy, forced) { return ev(`(() => { const policy = ${JS
 async function settle(limitMs = 240000) { const w0 = Date.now(); let s, t0 = null;
   while (Date.now() - w0 < limitMs) { s = await ST(); if (s.rv || s.endc || s.tutEnd || s.title || s.go) return s; if ((s.ph === 'live' || s.ph === 'plan') && s.frozen && s.waitTo == null) return s;
     if (t0 == null) t0 = s.t; if (s.ph === 'anim' && s.t - t0 > 14) { R.unresolved.push({ s }); await snap('unresolved'); return { ...s, stall: 'unresolved' }; } await sleep(120); }
-  R.softlock.push({ s }); await snap('softlock'); return { ...s, stall: 'softlock' }; }
+  const f0 = await ev('window.__pt ? __pt.frames : 0'); await sleep(2000);
+  const x = await ev(`(() => { const S = __kick.ST, W = S.W, c = [...document.querySelectorAll('.card.on')].map(e => e.id); return { framesIn2s: (window.__pt ? __pt.frames : 0) - ${f0}, cards: c, acc: S.acc, rate: S.rate, v2go: S.v2go, t: W && W.t, end: W && W.end, pend: !!(W && W._pend), held: W && W.held, carry: !!(W && W.carry), h: W && W.h, ball: W && W.ball.p, bv: W && W.ball.v, limit: S.M && S.M.limit, dec: W && W.dec.length }; })()`);
+  R.softlock.push({ s, x }); await snap('softlock'); return { ...s, stall: 'softlock' }; }
 async function touch(policy, forced) { const g = await pickAim(policy, forced); if (!g) { R.notes.push('no option'); return 'noopt'; }
   await click(`#types button[data-t="${g.A.type === 'auto' ? 'auto' : g.A.type}"]`);
   const x0 = W * .5, y0 = H * .45, x1 = x0 + g.dir[0] * g.px, y1 = y0 + g.dir[1] * g.px; await mouse('mouseMoved', x0, y0); await mouse('mousePressed', x0, y0);
