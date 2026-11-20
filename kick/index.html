@@ -9,7 +9,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0A0805;color:#F4EEE6;
 #stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%}
 .hud{position:fixed;top:max(12px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 .hud b{font:800 18px Barlow;display:block}.hud small{font-size:12px;color:#d9cfc4;letter-spacing:.04em;text-transform:uppercase}
-#wind{text-align:right}#wind svg{width:18px;height:18px;vertical-align:-3px;transition:transform .3s}
+#wind{text-align:right;flex:none;white-space:nowrap;margin-left:10px}#wind svg{width:18px;height:18px;vertical-align:-3px;transition:transform .3s}
 #msg{position:fixed;left:0;right:0;top:34%;text-align:center;font:800 34px Barlow;letter-spacing:.02em;opacity:0;transition:opacity .25s;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.55)}#msg small{display:block;font:500 15px Barlow;color:#e8ddd0}
 #msg.on{opacity:1}
 #tip{position:fixed;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));text-align:center;font-size:13px;color:#e4dacd;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.6);transition:opacity .3s}

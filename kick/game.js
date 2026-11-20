@@ -184,14 +184,14 @@ function poseV2(dt, ballOver) {
   ST.S = S; const b = ballOver || [V.ball.x, Math.max(SIM.R, V.ball.y), V.ball.z];
   if (loaded) { ST.att.forEach((P, i) => { if (i >= V.A.length) P.root.visible = false; });
     /* drawn bodies never stand inside each other (either team): a soft, continuous push apart, the man on the ball held still; the sim is untouched */
-    const BX = [...V.A.map((p, i) => ({ x: p.x, z: p.z, w: i === S.h ? 0 : 1 })), ...V.D.map(p => ({ x: p.x, z: p.z, w: 1 }))], MIN = .8;
+    const BX = [...V.A.map((p, i) => ({ x: p.x, z: p.z, w: i === S.h ? 0 : 1 })), ...V.D.map(p => ({ x: p.x, z: p.z, w: 1 })), { x: V.K.x, z: V.K.z - .3, w: ST.keeper && ST.keeper.diving ? 0 : 1 }], MIN = .8;
     for (let it = 0; it < 2; it++) for (let i = 0; i < BX.length; i++) for (let j = i + 1; j < BX.length; j++) { const a = BX[i], c = BX[j], dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
       if (d >= MIN || d < 1e-4 || a.w + c.w === 0) continue; const k = (MIN - d) / (a.w + c.w); a.x -= dx / d * k * a.w; a.z -= dz / d * k * a.w; c.x += dx / d * k * c.w; c.z += dz / d * k * c.w; }
     V.A.forEach((p, i) => { const x = BX[i].x, z = BX[i].z;
       const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? x : b[0], tz = i === S.h ? z + 5 : b[2];
       move(P, x, z, tx, tz, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); });
     ST.def.forEach((P, i) => { const p = V.D[i]; P.root.visible = !!p; if (p) { const q = BX[V.A.length + i]; move(P, q.x, q.z, q.x + p.hx * 5, q.z + p.hz * 5, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); } });
-    ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, V.K.x, V.K.z - .3, b[0], b[2], dt, { sp: Math.hypot(V.K.vx, V.K.vz), h: [V.K.hx, V.K.hz], follow: true }); }
+    ST.keeper.root.visible = true; const kq = BX[BX.length - 1]; if (!ST.keeper.diving) move(ST.keeper, kq.x, kq.z, b[0], b[2], dt, { sp: Math.hypot(V.K.vx, V.K.vz), h: [V.K.hx, V.K.hz], follow: true }); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 const decCapOf = M => M.daily ? RU.DAILY_DEC : M.eleven ? RU.ELEVEN_DEC : RU.MAXDEC;
 function v2Settle(W) {
@@ -263,9 +263,11 @@ function arrivalWait(M, ev, h, T0, max) { max = max == null ? (M.eleven ? 1.4 : 
       if (c && T <= (c.tr || c.t) + 2 && moving) { busy = true; return; }
       if (r && r.type !== 'hold' && T <= r.d0 + r.dur + .35 && moving) busy = true; });
     if (!busy && k >= 1) return +(T0 + k / 10).toFixed(3); } return +(T0 + max).toFixed(3); }
-function nextTouch() { if (v2on()) { const W = ST.W; ST.T0 = W.t; ST.clock = 0; ST.phase = 'live'; ST.frozen = FREEZE(); ST.freezeAt = null; ST.waitTo = null; ST.plan = null; planUI(); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); poseV2(1 / 60); followT = 0; ST.pull = 1.12; frameCam(false); tip('Pull to play on'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 1600); return; }
+/* Free eleven: the title follows the play, by how far the ball is from their goal (goal line z = 0) */
+function phaseName(W) { const b = W && W.ball && W.ball.p; if (!b) return null; const d = -b[2], x = Math.abs(b[0]); return d < 16.5 && x < 20.2 ? 'In the box' : d < 35 ? 'Final third' : d < 70 ? 'Midfield' : 'Build up'; }
+function nextTouch() { if (v2on()) { const W = ST.W; if (ST.mode === 'eleven') { const n = phaseName(W); if (n) $h('touch', n); } ST.T0 = W.t; ST.clock = 0; ST.phase = 'live'; ST.frozen = FREEZE(); ST.freezeAt = null; ST.waitTo = null; ST.plan = null; planUI(); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); poseV2(1 / 60); followT = 0; ST.pull = 1.12; frameCam(false); tip('Pull to play on'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 1600); return; }
   const r = ST.res; ST.T0 = r.T; ST.clock = 0; ST.phase = 'live'; const hold = FREEZE() ? arrivalWait(ST.M, ST.ev, r.h, r.T) : r.T; ST.frozen = FREEZE() && hold <= r.T + 1e-9; ST.freezeAt = FREEZE() && !ST.frozen ? hold : null; ST.waitTo = null; ST.plan = null; planUI(); ST.closeAt = RU.closedAt(ST.M, ST.ev, r.h, r.T, r.T + 8); ST.freeze = 0; ST.scan = SCAN; clearInk(); clearLanes(); hideCards(); pose(r.T, 0); followT = 0; ST.pull = 1.12; frameCam(false); tip('Pull to play on'); setTimeout(() => { if (ST.phase === 'live') tip(''); }, 1600); } /* later touches stay on the action view, a little wider, with no scan hold */
-const tip = t => { $('tip').textContent = t; $('tip').style.opacity = t ? 1 : 0; };
+const tip = t => { if (t && $('plan').classList.contains('on') && $('planTxt').textContent) t = ''; /* one line at a time: the plan bar speaks while time is stopped */ $('tip').textContent = t; $('tip').style.opacity = t ? 1 : 0; };
 // ---- drawing ----
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
 const onPitch = e => { v2.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(v2, cam); return ray.ray.intersectPlane(ground, hit) ? [hit.x, hit.z] : null; };
@@ -342,7 +344,7 @@ addEventListener('blur', () => { if (D.on) { D.on = false; $('knob').classList.r
 /* the plan while frozen: the pull stays on the grass with its flight, its target and who can get to it; switching the ball type redraws it
    for the same pull and never moves the clock. Go commits it. */
 function clearPlan() { if (!ST.plan) return; ST.plan = null; ST.evP = null; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); if (ST.phase === 'plan') ST.phase = 'live'; planUI(); }
-function planUI() { const fz = (ST.phase === 'live' || ST.phase === 'plan') && ST.frozen && ST.waitTo == null; $('plan').classList.toggle('on', fz); $('goKick').style.display = ST.plan ? '' : 'none'; if (!ST.plan) $('planTxt').textContent = fz ? 'Time stopped. Pull to aim' : ''; }
+function planUI() { const fz = (ST.phase === 'live' || ST.phase === 'plan') && ST.frozen && ST.waitTo == null; $('plan').classList.toggle('on', fz); $('goKick').style.display = ST.plan ? '' : 'none'; if (!ST.plan) $('planTxt').textContent = fz ? 'Time stopped. Pull to aim' : ''; if (fz) tip(''); }
 /* v2: how far he has to turn to carry that way, from the way he faces now */
 function turnV2(h, A) { const a = ST.W.A[h], hd = a.h || [0, 1], L = Math.hypot(A.dx, A.dz) || 1, c = (hd[0] * A.dx + hd[1] * A.dz) / L / (Math.hypot(hd[0], hd[1]) || 1); return { turn: Math.acos(Math.max(-1, Math.min(1, c))) / Math.PI, weak: false }; }
 const KIND = { carry: 'Turn and run', ground: 'Ground pass', through: 'Through ball', shot: 'Shot', driven: 'Driven', lofted: 'Lofted', chip: 'Chip', pass: 'Pass' };
@@ -359,7 +361,8 @@ function goPlan() { const P = ST.plan; if (!P || !ST.frozen) return; const A = a
   $('lyB').onclick = () => P.classList.toggle('on'); $('lyGo').onclick = () => { const u = new URL(location.href), saved = Object.assign({}, LYR.F);
     L.querySelectorAll('input').forEach(i => { LYR.F[i.dataset.n] = i.checked; }); const sp = LYR.spec(); Object.assign(LYR.F, saved);
     if (sp) u.searchParams.set('layers', sp); else u.searchParams.delete('layers'); location.href = u.toString(); };
-  if (LYR.on().length) $('lyB').textContent = 'layers ' + LYR.on().length; }
+  if (LYR.on().length) $('lyB').textContent = 'layers ' + LYR.on().length;
+  { const q = new URLSearchParams(location.search); let dev = q.has('layers') || q.has('dev'); try { dev = dev || !!localStorage.getItem('kickDev'); } catch (e) { /* private mode */ } $('lyB').style.display = dev ? '' : 'none'; } }
 $('goKick').onclick = goPlan;
 document.querySelectorAll('#types button').forEach(b => b.addEventListener('click', () => { const prev = AIMT.type; AIMT.type = b.dataset.t; document.querySelectorAll('#types button').forEach(x => x.classList.toggle('on', x === b)); if (LYR.F.live && D.on && prev !== AIMT.type) ST.typeLock = true; if (ST.phase === 'plan' && ST.plan) { preview(); planRead(); } }));
 // ---- a touch played: the rules decide, the view plays it back at full speed ----
