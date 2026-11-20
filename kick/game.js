@@ -178,8 +178,8 @@ function overCam(snap) { const S = ST.S, bl = S.ball, rad = ST.M && ST.M.eleven 
   for (; d < 160; d += 2) { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); if (V.every(p => { const v = p.clone().project(probe); return Math.abs(v.x) < .9 && Math.abs(v.y) < .85; })) break; }
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); } lod(); }
 
-function poseV2(dt, ballOver, nTicks) {
-  const MV = window.KickMove, u = (nTicks > 1) ? 1 : (MV.DT ? (ST.acc || 0) / MV.DT : 0), V = MV.view(ST.W, u);
+function poseV2(dt, ballOver) {
+  const MV = window.KickMove, u = MV.DT ? Math.max(0, Math.min(1, (ST.acc || 0) / MV.DT)) : 1, V = MV.view(ST.W, u);
   const S = { T: V.T, A: V.A.map(p => [p.x, p.z]), D: V.D.map(p => [p.x, p.z]), Av: V.A.map(p => [p.vx, p.vz]), Dv: V.D.map(p => [p.vx, p.vz]), Dh: V.D.map(p => [p.hx, p.hz]), K: [V.K.x, V.K.z], ball: [V.ball.x, V.ball.z], h: V.held ? V.h : -1 };
   ST.S = S; const b = ballOver || [V.ball.x, Math.max(SIM.R, V.ball.y), V.ball.z];
   if (loaded) { ST.att.forEach((P, i) => { if (i >= V.A.length) P.root.visible = false; });
@@ -190,47 +190,60 @@ function poseV2(dt, ballOver, nTicks) {
     ST.def.forEach((P, i) => { const p = V.D[i]; P.root.visible = !!p; if (p) move(P, p.x, p.z, p.x + p.hx * 5, p.z + p.hz * 5, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); });
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, V.K.x, V.K.z - .3, b[0], b[2], dt, { sp: Math.hypot(V.K.vx, V.K.vz), h: [V.K.hx, V.K.hz], follow: true }); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
+const decCapOf = M => M.daily ? RU.DAILY_DEC : M.eleven ? RU.ELEVEN_DEC : RU.MAXDEC;
 function v2Settle(W) {
-  ST.T0 = W.t; ST.clock = 0; ST.phase = 'live'; ST.v2go = false; ST.anim = null;
-  ST.frozen = FREEZE(); ST.freezeAt = null; ST.waitTo = null; ST.plan = null; planUI();
+  const mid = ST.mid, same = () => ST.mid === mid && ST.W === W, over = !!(W.end && W.end !== 'open');
+  ST.T0 = W.t; ST.clock = 0; ST.phase = over ? 'over' : 'settle'; ST.v2go = false; ST.anim = null; ST.acc = 0;
+  ST.frozen = !over && FREEZE(); ST.freezeAt = null; ST.waitTo = null; ST.plan = null; planUI(); clearDraw();
   ST.res = { ev: W.log || [], T: W.t, h: W.h, end: W.end || 'open', dec: W.dec || [] };
   ST.d = (W.dec && W.dec[W.dec.length - 1]) || { out: (W.event && W.event.kind) || 'open', from: ST.S && ST.S.ball };
-  ST.closeAt = W.grace != null ? W.grace + 8 : W.t + 8;
-  if (W.end && W.end !== 'open') {
-    if (ST.mode === 'tut') { endMark(ST.d); setTimeout(tutAfter, 420); return; }
-    if (ST.mode === 'eleven') { endMark(ST.d); setTimeout(() => elevenEnd(), 500); return; }
+  ST.closeAt = null; /* the press bar is a v1 forecast; under v2 the press is on the grass */
+  if (over) {
+    if (ST.mode === 'tut') { endMark(ST.d); setTimeout(() => { if (same()) tutAfter(); }, 420); return; }
+    if (ST.mode === 'eleven') { endMark(ST.d); setTimeout(() => { if (same()) elevenEnd(); }, 500); return; }
     review(); return;
   }
-  endMark(ST.d); setTimeout(() => { clearLanes(); nextTouch(); }, 380);
+  endMark(ST.d); setTimeout(() => { if (!same() || ST.phase !== 'settle') return; clearLanes(); nextTouch(); }, 380);
 }
+/* a pull in progress is dropped whenever the move moves on without him */
+function clearDraw() { if (!D.on) return; D.on = false; $('knob').classList.remove('on'); for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); }
+/* he can only aim when the ball is at his feet and the move is still on */
+const canAim = () => !v2on() || !!(ST.W && ST.W.held && ST.W.h >= 0 && !ST.W.end && !ST.v2go && ST.phase !== 'settle' && ST.phase !== 'over');
 function liveV2(dt) {
   const MV = window.KickMove, W = ST.W, aiming = ST.phase === 'draw' && D.on;
   if (document.querySelector('.card.on')) return;
+  if (ST.phase === 'settle' || ST.phase === 'over' || ST.phase === 'ready') { ST.rate = 0; poseV2(dt); plantAll(); return; } /* the clock stands between touches and after the end */
   if (ST.phase === 'anim' || ST.v2go) {
     ST.rate = 1; ST.acc = (ST.acc || 0) + dt;
-    let nTicks = 0;
-    while (ST.acc >= MV.DT) { MV.tick(W, ST.M, nTicks ? { keepPrev: true } : undefined); ST.acc -= MV.DT; ST.clock = W.t - (ST.T0 || 0); nTicks++;
-      if (W.end || (W.held && W.event && (W.event.kind === 'pass' || W.event.kind === 'loose' || W.event.kind === 'carry' || W.event.done) && W.t > (W.kickT || 0) + .05 && !W.carry)) { ST.acc = 0; poseV2(dt, null, nTicks); plantAll(); v2Settle(W); return; } }
-    poseV2(dt, null, nTicks); plantAll(); return;
+    let nTicks = 0; if (ST.acc > 8 * MV.DT) ST.acc = 8 * MV.DT; /* a stalled tab catches up a little, never a burst */
+    while (ST.acc >= MV.DT) { MV.tick(W, ST.M); ST.acc -= MV.DT; ST.clock = W.t - (ST.T0 || 0); nTicks++;
+      if (MV.settled(W)) { MV.finish(W, ST.M); if (!W.end && W.dec.length >= decCapOf(ST.M)) W.end = 'time'; /* the record stops at the same touch count */ ST.acc = 0; poseV2(dt, null, 0); plantAll(); v2Settle(W); return; } }
+    poseV2(dt, null, 0); plantAll(); camFlight(dt); return;
   }
   if (ST.frozen && ST.waitTo == null) { ST.rate = 0; poseV2(dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } return; }
   const rate = liveRate(aiming); if (rate <= 0) { ST.rate = 0; poseV2(dt); plantAll(); return; }
   ST.rate = rate; ST.acc = (ST.acc || 0) + dt * rate;
-  let nTicks = 0;
-  while (ST.acc >= MV.DT) { MV.tick(W, ST.M, nTicks ? { keepPrev: true } : undefined); ST.acc -= MV.DT; nTicks++; if (W.end) break; }
+  let nTicks = 0; if (ST.acc > 8 * MV.DT) ST.acc = 8 * MV.DT;
+  while (ST.acc >= MV.DT) { MV.tick(W, ST.M); ST.acc -= MV.DT; nTicks++; if (W.end) break; }
   ST.clock = W.t - (ST.T0 || 0);
-  if (W.end) { poseV2(dt, null, nTicks); v2Settle(W); return; }
-  poseV2(dt, null, nTicks); plantAll();
+  if (W.end || W.t > (ST.M.limit || 80)) { MV.before(W, ST.M, ST.T0); poseV2(dt, null, 0); v2Settle(W); return; }
+  poseV2(dt, null, 0); plantAll(); camLive(dt);
 }
+/* in flight the view keeps the ball and where it is going on screen, reframed a few times a second on the spring */
+function camFlight(dt) { followT -= dt; if (followT > 0) return; followT = .25; const W = ST.W, B = ST.S && ST.S.ball; if (!W || !B) return;
+  const ex = [B.slice()]; if (W._land && !W.held) ex.push(W._land.slice()); else if (W.carry) ex.push(W.carry.slice()); frameCam(false, ex); }
 function submitV2(line, lead = 0) {
-  const MV = window.KickMove, W = ST.W; ST.plan = null; ST.frozen = false; ST.waitTo = null; ST.rate = 1; $('plan').classList.remove('on');
-  ST.lines = [...ST.lines, line]; tip('');
+  const MV = window.KickMove, W = ST.W; if (!canAim()) { ST.plan = null; planUI(); return; }
+  ST.plan = null; ST.frozen = false; ST.waitTo = null; ST.rate = 1; $('plan').classList.remove('on'); tip('');
+  const t0 = ST.T0 != null ? ST.T0 : W.t; ST.lines = [...ST.lines, line];
   if (lead > 0) MV.advance(W, ST.M, lead);
-  MV.kick(W, ST.M, line); ST.v2go = true; ST.phase = 'anim'; ST.spin = 0; ST.anim = null; frameCam(false);
+  if (MV.before(W, ST.M, t0)) { v2Settle(W); return; } /* closed down in the lead in, or out of time */
+  MV.begin(W, ST.M, line, t0); /* the same touch the record replays: options at the strike, the strike, then finish() when it settles */
+  ST.v2go = true; ST.phase = 'anim'; ST.acc = 0; ST.spin = 0; ST.anim = null; followT = 0; camFlight(1);
 }
 // ---- a moment ----
 const $h = (id, t) => ($(id).textContent = t), cards = () => document.querySelectorAll('.card'), hideCards = () => { for (const c of cards()) c.classList.remove('on'); };
-function startMoment(M) { ST.M = M; ST.lines = []; ST.W = (window.KickMove && window.KickMove.on()) ? window.KickMove.boot(M) : null; ST.acc = 0; ST.v2go = false; ST.res = ST.W ? { ev: ST.W.log, T: 0, h: ST.W.h, end: 'open', dec: [] } : RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'ready'; ST.closeAt = RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 0; ST.scan = SCAN; $('goPlay').classList.add('on'); /* the tactical long shot holds, no clock, until he presses Play on */
+function startMoment(M) { ST.mid = (ST.mid || 0) + 1; clearDraw(); ST.M = M; ST.lines = []; ST.W = (window.KickMove && window.KickMove.on()) ? window.KickMove.start(M) : null; ST.acc = 0; ST.v2go = false; ST.res = ST.W ? { ev: ST.W.log, T: 0, h: ST.W.h, end: 'open', dec: [] } : RU.play(M, []); ST.ev = ST.res.ev; ST.T0 = 0; ST.clock = 0; ST.phase = 'ready'; ST.closeAt = ST.W ? null : RU.closedAt(M, ST.ev, ST.res.h, 0, 8); ST.freeze = 0; ST.scan = SCAN; $('goPlay').classList.add('on'); /* the tactical long shot holds, no clock, until he presses Play on */
   clearInk(); clearLanes(); hideCards(); pose(0, 0); frameCam(!CAM.to, null, { over: true }); /* eases in from the last view; cuts only at boot */
   $h('lvName', ST.mode === 'daily' ? `Daily No. ${ST.day.no}` : ST.mode === 'eleven' ? 'Free eleven' : `Free play, moment ${ST.played + 1}`); $h('touch', M.name); $h('state', (ST.mode === 'eleven' ? elevenTally() + '. ' : '') + `${M.stateTxt}. ${M.attF} against ${M.defF}`);
   const w = M.wind; $('wind').style.display = w && (w[0] || w[1]) ? '' : 'none'; if (w) { $('wTxt').textContent = M.mph; $('wind').querySelector('svg').style.transform = `rotate(${Math.atan2(w[0], w[1]) * 180 / Math.PI}deg)`; } WIND.vec = w || [0, 0];
@@ -308,12 +321,13 @@ function guides(path) { const PHm = G.PH, M = ST.M, S = ST.S, surf = M.wet ? PHm
   if (gx && Math.abs(gx[0]) < 5 && gx[1] < 3) { const K = S.K, gm = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(K[0], .06, K[1]), new THREE.Vector3(gx[0], Math.max(.06, gx[1]), 0)]), ln = new THREE.Line(gm, gKeep); ln.renderOrder = 9; prevG.add(ln);
     const r = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.2, 32), gKr); r.rotation.x = -Math.PI / 2; r.position.set(K[0], .055, K[1]); r.renderOrder = 9; prevG.add(r); } else if (e && e[2] > 0 && hit.size === 0) { /* off target: nothing to mark */ } }
 const tapOk = e => !e.target.closest || !e.target.closest('#goPlay,button,.card,#review,#types,#peek,#plan,#lyP');
-addEventListener('pointerdown', e => { if ((ST.phase !== 'live' && ST.phase !== 'plan') || ST.waitTo != null || document.querySelector('.card.on') || D.on || !tapOk(e)) return; const p = onPitch(e); if (!p) return; peek(false); clearPlan();
+addEventListener('pointerdown', e => { if ((ST.phase !== 'live' && ST.phase !== 'plan') || ST.waitTo != null || document.querySelector('.card.on') || D.on || !tapOk(e) || !canAim()) return; const p = onPitch(e); if (!p) return; peek(false); clearPlan();
   ST.aimAt = 0; ST.phase = 'draw'; CAM.to = { pos: cam.position.clone(), tgt: CAM.look.clone() }; /* the view holds still while he aims, so the pull reads true on the grass */ D.on = true; ST.aim0 = ST.clock; ST.evP = null; ST.pvAt = -9; ST.pvMem = {}; D.id = e.pointerId; D.pts = [p]; D.sx = [[e.clientX, e.clientY]]; D.t0 = e.timeStamp; tip('');
   const k = $('knob'); k.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; k.classList.add('on'); e.preventDefault(); }, { passive: false });
 addEventListener('pointermove', e => { if (!D.on || e.pointerId !== D.id) return; const p = onPitch(e); if (!p) return; if (ST.typeLock) ST.typeLock = false; D.pts.push(p); D.sx.push([e.clientX, e.clientY]); if (D.pts.length > 200) { D.pts.splice(1, 1); D.sx.splice(1, 1); }
   $('knob').style.transform = `translate(${e.clientX}px,${e.clientY}px)`; preview(); }, { passive: true });
 const up = e => { if (!D.on || e.pointerId !== D.id) return; D.on = false; $('knob').classList.remove('on'); if (e.type === 'pointerup') D.sx.push([e.clientX, e.clientY]); const A = e.type === 'pointerup' ? aimNow() : null; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null);
+  if (!canAim()) return;
   if (A && ST.frozen) { ST.phase = 'plan'; ST.plan = { A }; preview(); planRead(); planUI(); return; }
   if (A) { const L = { aim: A, t: Math.round(ST.clock * 10) / 10, hold: Math.max(0, Math.round((ST.clock - (ST.aim0 || ST.clock)) * 10) / 10) }; if (ST.pvMem && ST.pvMem.A) L.read = { dx: ST.pvMem.A.dx, dz: ST.pvMem.A.dz }; submit(L); } else { ST.phase = 'live'; } };
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, up);
@@ -322,12 +336,14 @@ addEventListener('blur', () => { if (D.on) { D.on = false; $('knob').classList.r
    for the same pull and never moves the clock. Go commits it. */
 function clearPlan() { if (!ST.plan) return; ST.plan = null; ST.evP = null; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); if (ST.phase === 'plan') ST.phase = 'live'; planUI(); }
 function planUI() { const fz = (ST.phase === 'live' || ST.phase === 'plan') && ST.frozen && ST.waitTo == null; $('plan').classList.toggle('on', fz); $('goKick').style.display = ST.plan ? '' : 'none'; if (!ST.plan) $('planTxt').textContent = fz ? 'Time stopped. Pull to aim' : ''; }
+/* v2: how far he has to turn to carry that way, from the way he faces now */
+function turnV2(h, A) { const a = ST.W.A[h], hd = a.h || [0, 1], L = Math.hypot(A.dx, A.dz) || 1, c = (hd[0] * A.dx + hd[1] * A.dz) / L / (Math.hypot(hd[0], hd[1]) || 1); return { turn: Math.acos(Math.max(-1, Math.min(1, c))) / Math.PI, weak: false }; }
 const KIND = { carry: 'Turn and run', ground: 'Ground pass', through: 'Through ball', shot: 'Shot', driven: 'Driven', lofted: 'Lofted', chip: 'Chip', pass: 'Pass' };
-function planRead() { const P = ST.plan; if (!P) return; const A = aimNow() || P.A; P.A = A; const M = ST.M, h = ST.res.h, T = ST.T0 + ST.clock, B = ST.S.A[h], E = [B[0] + A.dx, B[1] + A.dz], kind = ($('types').dataset.auto || A.type);
-  ST.evP = RU.LIVE.build(M, ST.ev, h, T, A, T, null); const O = G.options(M, T, ST.ev, h); let best = null, bd = 7;
+function planRead() { const P = ST.plan; if (!P) return; const A = aimNow() || P.A; P.A = A; const M = ST.M, V2 = v2on(), h = V2 ? ST.W.h : ST.res.h, T = ST.T0 + ST.clock, B = V2 ? ST.S.ball : ST.S.A[h]; if (!B || h < 0) return; const E = [B[0] + A.dx, B[1] + A.dz], kind = ($('types').dataset.auto || A.type);
+  ST.evP = V2 ? null : RU.LIVE.build(M, ST.ev, h, T, A, T, null); const O = G.options(M, T, ST.ev, h); let best = null, bd = 7;
   for (const o of O.list) { if (!o.target || (kind === 'carry') !== (o.kind === 'carry')) continue; const e = Math.hypot(o.target[0] - E[0], o.target[1] - E[1]); if (e < bd) { bd = e; best = o; } }
   const shot = A.type === 'shot' || kind === 'shot' || (E[1] > -.5 && Math.abs(E[0]) < 8), sh = shot ? O.list.find(o => o.kind === 'shot') : null; let txt = KIND[kind] || 'Pass';
-  if (kind === 'carry') { const how = RU.carryHow(M, ST.ev, h, T, B, E), d = Math.round(Math.hypot(A.dx, A.dz)); txt += `, ${d} m, ${how.turn > .6 ? 'full turn' : how.turn > .3 ? 'half turn' : how.turn > .08 ? 'slight turn' : 'straight on'}${how.weak ? ' onto his weak side' : ''}`; }
+  if (kind === 'carry') { const how = V2 ? turnV2(h, A) : RU.carryHow(M, ST.ev, h, T, B, E), d = Math.round(Math.hypot(A.dx, A.dz)); txt += `, ${d} m, ${how.turn > .6 ? 'full turn' : how.turn > .3 ? 'half turn' : how.turn > .08 ? 'slight turn' : 'straight on'}${how.weak ? ' onto his weak side' : ''}`; }
   else if (sh) txt = `Shot, ${Math.round(sh.p * 100)} in 100 to score`; else if (best) txt += `, ${best.label}`; else if (kind !== 'carry') txt += ', into space';
   if (best && !sh) txt += `. Likely ${Math.round(best.p * 100)} in 100`; if (kind !== 'carry' && !sh && ST.reach != null) txt += ST.reach ? `. ${ST.reach} of theirs can get to it` : '. Clear of them'; if (best && best.offside) txt += '. Offside'; $('planTxt').textContent = txt; }
 function goPlan() { const P = ST.plan; if (!P || !ST.frozen) return; const A = aimNow() || P.A, L = { aim: A, t: Math.round((ST.clock + LEAD) * 10) / 10, hold: LEAD }; ST.plan = null; ST.frozen = false; for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); planUI(); submit(L, LEAD); }
@@ -391,7 +407,7 @@ function reviewPro(d) { ST.phase = 'review'; clearLanes(); const from = d.from, 
   const note = d.touch ? 'Set up touch, not scored.' : d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : '';
   $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', note); endMark(d);
   $('rvGo').textContent = ST.mode === 'big' ? 'Next' : ST.res.end === 'open' ? 'Play on' : 'Next'; $('review').classList.add('on'); }
-function review() { const d = ST.d; if (d.mine !== undefined || (proOn() && !d.chosen)) return reviewPro(d); ST.phase = 'review'; clearLanes(); frameCam(false, keyPts(d)); const best = Math.max(...d.opts.map(o => o.value), 1e-6), from = d.from;
+function review() { const d = ST.d; if (!d.opts) d.opts = []; /* a closed or timed out touch has no options to show */ if (d.mine !== undefined || (proOn() && !d.chosen)) return reviewPro(d); ST.phase = 'review'; clearLanes(); frameCam(false, keyPts(d)); const best = Math.max(...d.opts.map(o => o.value), 1e-6), from = d.from;
   const shown = d.opts.slice().sort((a, b) => b.value - a.value).slice(0, 6); if (d.chosen && !shown.some(o => o.id === d.chosen)) shown.push(d.opts.find(o => o.id === d.chosen));
   for (const o of shown) { if (!o) continue; const r = o.value / best, me = o.id === d.chosen, tgt = o.kind === 'shot' ? [o.target[0], -.2] : o.target;
     const col = me ? '#E8622C' : new THREE.Color('#6f7b85').lerp(new THREE.Color('#f4eee6'), r).getStyle(), m = new THREE.Mesh(ribbon([from, tgt], me ? .2 : .07 + .12 * r, .03), flat(col, me ? .95 : .35 + .5 * r)); m.renderOrder = me ? 7 : 6; lanes.add(m);

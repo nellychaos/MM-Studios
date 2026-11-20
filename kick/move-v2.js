@@ -885,14 +885,62 @@
   }
   function optionsNow(M, W) { return moments().options(momentAt(M, W), 0); }
 
+  /* one touch, shared by the record (play) and the live game, so both score and end a move the same way.
+     start: the world as the first touch sees it. before: closed down or out of time while he waited.
+     begin: the options at the strike, then the strike. settled: the ball is at someone's feet (or the carry is done, or it ran out).
+     finish: what happened, scored against the best option at the strike, pushed on W.dec; returns the end if the move is over */
+  function start(M) { hookState(); const W = boot(M); W.grace = 2.8; plan(W, M); return W; }
+  function before(W, M, t0) {
+    if (W.end === 'closed') { W.dec.push({ t: t0, w: cm(W.t - t0), chosen: null, dec: 0, exe: 0, out: 'closed', from: ballXZ(W).map(cm) }); return 'closed'; }
+    if (W.t > (M.limit || 80)) { W.dec.push({ t: t0, w: cm(W.t - t0), chosen: null, dec: 0, exe: 0, out: 'time' }); W.end = W.end || 'time'; return 'time'; }
+    return null;
+  }
+  function begin(W, M, line, t0) {
+    const from = W.held && W.h >= 0 ? W.A[W.h].p.slice() : ballXZ(W), tKick = W.t;
+    let E = null; try { E = optionsNow(M, W); } catch (e) { E = null; }
+    const S = kick(W, M, line);
+    W._pend = { line, from, tKick, E, t0: t0 == null ? tKick : t0, carry: !!(W.carry || (S && S.kind === 'carry')), struck: !!S, path: null };
+    return W._pend;
+  }
+  function settled(W) { const P = W._pend; if (!P || W.end) return true; return P.carry ? !W.carry || W.t - P.tKick >= 6 : W.held || W.t - P.tKick >= 8; }
+  function finish(W, M) {
+    const P = W._pend; if (!P) return { end: W.end || null }; W._pend = null;
+    const { line, from, tKick, E, t0 } = P, hyp2 = hyp, dur = cm(W.t - tKick); let chosen = null, out, end = null;
+    if (P.carry) { chosen = 'carry'; out = W.end === 'tackled' ? 'tackled' : 'carry'; if (W.end === 'tackled') end = 'tackled'; }
+    else {
+      if (W.end === 'goal' || W.end === 'saved' || W.end === 'wide' || W.end === 'over') { chosen = 'shot'; out = W.end; end = W.end; }
+      else if (W.end === 'lost' || (W.event && W.event.kind === 'won')) { out = 'lost'; end = 'lost'; }
+      else if (W.end === 'stopped') { out = W._heavy ? 'heavy' : 'stopped'; end = 'lost'; }
+      else if (W.end === 'goalkick' || W.end === 'throw') { out = W.end; end = W.end; }
+      else if (W.held) {
+        if (W._heavy || (W.event && W.event.kind === 'loose')) { out = 'loose'; chosen = W.h != null ? 'p' + W.h : 'pass'; }
+        else { out = 'pass'; chosen = W.h != null ? 'p' + W.h : 'pass'; }
+      }
+      else { out = W._heavy ? 'heavy' : 'stopped'; end = 'lost'; }
+    }
+    const list = (E && E.list) || [];
+    if (E && out === 'pass' && W.h >= 0 && E.S && E.B && moments().offside(E.S, W.h, E.B)) { out = 'offside'; end = 'offside'; const fl = lastFlight(W); if (fl) { fl.recv = null; fl.offside = true; } }
+    if (chosen && chosen !== 'carry' && chosen !== 'shot' && !list.some(q => q.id === chosen)) {
+      const a = line.aim, ep = a ? [from[0] + (+a.dx || 0), from[1] + (+a.dz || 0)] : (line.pts && line.pts.length ? line.pts[line.pts.length - 1] : from);
+      let bd = 12, pick = null; for (const q of list) if (q.kind === 'pass' && q.target) { const e = hyp2(q.target[0] - ep[0], q.target[1] - ep[1]); if (e < bd) { bd = e; pick = q.id; } }
+      chosen = pick || chosen;
+    }
+    const best0 = E && E.best ? E.best.value : 0, opt = list.find(q => q.id === chosen);
+    const dsc = chosen && opt ? Math.round(100 * Math.pow(clamp(opt.value / Math.max(best0, 1e-6), 0, 1), 1.1)) : 0;
+    const exe = out === 'pass' ? 80 : out === 'goal' ? 75 : out === 'saved' ? 45 : out === 'carry' ? 80 : out === 'tackled' ? 20 : 40;
+    W.dec.push({ t: t0, w: cm(tKick - t0), from: from.map(cm), chosen, out, dec: dsc, exe, dur, path: P.path, highBall: (W._maxY || 0) > 1.6, strike: W.event && W.event.strike, recv: out === 'pass' || out === 'loose' ? W.h : null,
+      opts: list.map(q => ({ id: q.id, kind: q.kind, label: q.label, value: q.value, p: q.p, target: q.target, offside: !!q.offside, to: q.to })), best: E && E.best ? E.best.id : null, best0,
+      label: opt && opt.label ? opt.label : chosen === 'shot' ? 'a shot' : out === 'pass' ? 'a pass' : (out || '') });
+    if (W.t > (M.limit || 80) && !end) end = 'time';
+    W.out = out; if (end && !W.end) W.end = end; /* the live game reads the end off W */
+    return { out, end };
+  }
   function play(M, lines, o = {}) {
     hookState();
-    const W = boot(M);
+    const W = start(M);
     const cap = o && o.maxDec != null ? o.maxDec : (M.daily ? 16 : M.eleven ? 16 : 8);
-    const dec = [], hyp2 = hyp;
+    const dec = W.dec;
     let end = null;
-    W.grace = 2.8;
-    plan(W, M);
     for (let k = 0; k < cap && !end && lines && lines[k]; k++) {
       const line = lines[k];
       const w = clamp(+(line.t || 0), 0, 8);
@@ -900,59 +948,17 @@
       /* wait, but never past the close window after grace */
       const nWait = Math.round(w / DT);
       for (let i = 0; i < nWait; i++) { tickWrap(W, M); if (W.end) break; }
-      if (W.end === 'closed') { dec.push({ t: t0, w: cm(W.t - t0), chosen: null, dec: 0, exe: 0, out: 'closed', from: ballXZ(W).map(cm) }); end = 'closed'; break; }
-      if (W.t > (M.limit || 80)) { dec.push({ t: t0, w: cm(W.t - t0), chosen: null, dec: 0, exe: 0, out: 'time' }); end = 'time'; break; }
-      const from = W.held && W.h >= 0 ? W.A[W.h].p.slice() : ballXZ(W);
-      let chosen = null, out, path = null, dur = 0;
-      const tKick = W.t;
-      /* the options at the moment he plays it: the decision is scored against the best of them, as in v1 */
-      let E = null; try { E = optionsNow(M, W); } catch (e) { E = null; }
-      const S = kick(W, M, line);
-      if (W.carry || (S && S.kind === 'carry')) {
-        chosen = 'carry';
-        const tC = W.t;
-        while (!W.end && W.carry && W.t - tC < 6) tickWrap(W, M);
-        out = W.end === 'tackled' ? 'tackled' : 'carry';
-        if (W.end === 'tackled') end = 'tackled';
-        dur = cm(W.t - tKick);
-      } else {
-        const tC = W.t;
-        if (o.path) path = [];
-        while (!W.end && !W.held && W.t - tC < 8) {
-          tickWrap(W, M);
-          if (path) path.push([W.ball.p[0], W.ball.p[1], W.ball.p[2]]);
-        }
-        dur = cm(W.t - tKick);
-        if (W.end === 'goal' || W.end === 'saved' || W.end === 'wide' || W.end === 'over') { chosen = 'shot'; out = W.end; end = W.end; }
-        else if (W.end === 'lost' || (W.event && W.event.kind === 'won')) { out = 'lost'; end = 'lost'; }
-        else if (W.end === 'stopped') { out = W._heavy ? 'heavy' : 'stopped'; end = 'lost'; }
-        else if (W.end === 'goalkick' || W.end === 'throw') { out = W.end; end = W.end; }
-        else if (W.held) {
-          if (W._heavy || (W.event && W.event.kind === 'loose')) { out = 'loose'; chosen = W.h != null ? 'p' + W.h : 'pass'; }
-          else { out = 'pass'; chosen = W.h != null ? 'p' + W.h : 'pass'; }
-        }
-        else { out = W._heavy ? 'heavy' : 'stopped'; end = 'lost'; }
-      }
-      const list = (E && E.list) || [];
-      if (E && out === 'pass' && W.h >= 0 && E.S && E.B && moments().offside(E.S, W.h, E.B)) { out = 'offside'; end = 'offside'; const fl = lastFlight(W); if (fl) { fl.recv = null; fl.offside = true; } }
-      if (chosen && chosen !== 'carry' && chosen !== 'shot' && !list.some(q => q.id === chosen)) {
-        const a = line.aim, ep = a ? [from[0] + (+a.dx || 0), from[1] + (+a.dz || 0)] : (line.pts && line.pts.length ? line.pts[line.pts.length - 1] : from);
-        let bd = 12, pick = null; for (const q of list) if (q.kind === 'pass' && q.target) { const e = hyp2(q.target[0] - ep[0], q.target[1] - ep[1]); if (e < bd) { bd = e; pick = q.id; } }
-        chosen = pick || chosen;
-      }
-      const best0 = E && E.best ? E.best.value : 0, opt = list.find(q => q.id === chosen);
-      const dsc = chosen && opt ? Math.round(100 * Math.pow(clamp(opt.value / Math.max(best0, 1e-6), 0, 1), 1.1)) : 0;
-      const exe = out === 'pass' ? 80 : out === 'goal' ? 75 : out === 'saved' ? 45 : out === 'carry' ? 80 : out === 'tackled' ? 20 : 40;
-      dec.push({ t: t0, w: cm(tKick - t0), from: from.map(cm), chosen, out, dec: dsc, exe, dur, path, highBall: (W._maxY || 0) > 1.6, strike: W.event && W.event.strike, recv: out === 'pass' || out === 'loose' ? W.h : null,
-        opts: list.map(q => ({ id: q.id, kind: q.kind, label: q.label, value: q.value, p: q.p, target: q.target, offside: !!q.offside, to: q.to })), best: E && E.best ? E.best.id : null, best0,
-        label: opt && opt.label ? opt.label : chosen === 'shot' ? 'a shot' : out === 'pass' ? 'a pass' : (out || '') });
+      const pre = before(W, M, t0); if (pre) { end = pre; break; }
+      const P = begin(W, M, line, t0);
+      if (P.carry) { while (!settled(W, M)) tickWrap(W, M); }
+      else { const path = o.path ? [] : null; P.path = path; while (!settled(W, M)) { tickWrap(W, M); if (path) path.push([W.ball.p[0], W.ball.p[1], W.ball.p[2]]); } }
+      const d = finish(W, M); if (d.end) end = d.end;
       if (W.t > (M.limit || 80) && !end) end = 'time';
     }
-    W.dec = dec;
     const sc = dec.filter(d => d.out !== 'closed' && d.out !== 'time'), n = sc.length;
     return { dec, end: end || (dec.length >= cap ? 'time' : 'open'), T: W.t, h: W.h, ev: W.log, decision: n ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(sc.reduce((a, d) => a + d.exe, 0) / n) : 0, W };
   }
 
-  const API = { on, DT, TIER, boot, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
+  const API = { on, DT, TIER, boot, start, before, begin, settled, finish, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
   root.KickMove = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
