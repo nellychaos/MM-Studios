@@ -183,11 +183,14 @@ function poseV2(dt, ballOver) {
   const S = { T: V.T, A: V.A.map(p => [p.x, p.z]), D: V.D.map(p => [p.x, p.z]), Av: V.A.map(p => [p.vx, p.vz]), Dv: V.D.map(p => [p.vx, p.vz]), Dh: V.D.map(p => [p.hx, p.hz]), K: [V.K.x, V.K.z], ball: [V.ball.x, V.ball.z], h: V.held ? V.h : -1 };
   ST.S = S; const b = ballOver || [V.ball.x, Math.max(SIM.R, V.ball.y), V.ball.z];
   if (loaded) { ST.att.forEach((P, i) => { if (i >= V.A.length) P.root.visible = false; });
-    V.A.forEach((p, i) => { let x = p.x, z = p.z;
-      for (let j = 0; j < i; j++) { const q = V.A[j]; const dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d < .85 && d > 1e-3) { const k = (.85 - d) * .45; x += dx / d * k; z += dz / d * k; } }
+    /* drawn bodies never stand inside each other (either team): a soft, continuous push apart, the man on the ball held still; the sim is untouched */
+    const BX = [...V.A.map((p, i) => ({ x: p.x, z: p.z, w: i === S.h ? 0 : 1 })), ...V.D.map(p => ({ x: p.x, z: p.z, w: 1 }))], MIN = .8;
+    for (let it = 0; it < 2; it++) for (let i = 0; i < BX.length; i++) for (let j = i + 1; j < BX.length; j++) { const a = BX[i], c = BX[j], dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
+      if (d >= MIN || d < 1e-4 || a.w + c.w === 0) continue; const k = (MIN - d) / (a.w + c.w); a.x -= dx / d * k * a.w; a.z -= dz / d * k * a.w; c.x += dx / d * k * c.w; c.z += dz / d * k * c.w; }
+    V.A.forEach((p, i) => { const x = BX[i].x, z = BX[i].z;
       const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? x : b[0], tz = i === S.h ? z + 5 : b[2];
       move(P, x, z, tx, tz, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); });
-    ST.def.forEach((P, i) => { const p = V.D[i]; P.root.visible = !!p; if (p) move(P, p.x, p.z, p.x + p.hx * 5, p.z + p.hz * 5, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); });
+    ST.def.forEach((P, i) => { const p = V.D[i]; P.root.visible = !!p; if (p) { const q = BX[V.A.length + i]; move(P, q.x, q.z, q.x + p.hx * 5, q.z + p.hz * 5, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); } });
     ST.keeper.root.visible = true; if (!ST.keeper.diving) move(ST.keeper, V.K.x, V.K.z - .3, b[0], b[2], dt, { sp: Math.hypot(V.K.vx, V.K.vz), h: [V.K.hx, V.K.hz], follow: true }); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 const decCapOf = M => M.daily ? RU.DAILY_DEC : M.eleven ? RU.ELEVEN_DEC : RU.MAXDEC;
