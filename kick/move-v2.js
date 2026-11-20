@@ -904,7 +904,10 @@
     W._pend = { line, from, tKick, E, t0: t0 == null ? tKick : t0, carry: !!(W.carry || (S && S.kind === 'carry')), struck: !!S, path: null };
     return W._pend;
   }
-  function settled(W) { const P = W._pend; if (!P || W.end) return true; return P.carry ? !W.carry || W.t - P.tKick >= 6 : W.held || W.t - P.tKick >= 8; }
+  /* the watchdog: a touch is over when the ball is at someone's feet, or the carry is done, or after FLIGHT (CARRY) seconds of game time
+     whatever happened; finish() then reads a ball nobody has as stopped and the move ends. The live game and the record share it */
+  const FLIGHT = 8, CARRY = 6;
+  function settled(W) { const P = W._pend; if (!P || W.end) return true; return P.carry ? !W.carry || W.t - P.tKick >= CARRY : W.held || W.t - P.tKick >= FLIGHT; }
   function finish(W, M) {
     const P = W._pend; if (!P) return { end: W.end || null }; W._pend = null;
     const { line, from, tKick, E, t0 } = P, hyp2 = hyp, dur = cm(W.t - tKick); let chosen = null, out, end = null;
@@ -963,6 +966,6 @@
     return { dec, end: end || (dec.length >= cap ? 'time' : 'open'), T: W.t, h: W.h, ev: W.log, decision: n ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(sc.reduce((a, d) => a + d.exe, 0) / n) : 0, W };
   }
 
-  const API = { on, DT, TIER, boot, start, before, begin, settled, finish, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
+  const API = { on, DT, FLIGHT, CARRY, TIER, boot, start, before, begin, settled, finish, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
   root.KickMove = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

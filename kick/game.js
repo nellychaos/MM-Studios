@@ -212,21 +212,25 @@ function v2Settle(W) {
 function clearDraw() { if (!D.on) return; D.on = false; $('knob').classList.remove('on'); for (const m of prevG.children) if (m !== prevDot) m.geometry.dispose(); prevG.clear(); carryMarks(null); }
 /* he can only aim when the ball is at his feet and the move is still on */
 const canAim = () => !v2on() || !!(ST.W && ST.W.held && ST.W.h >= 0 && !ST.W.end && !ST.v2go && ST.phase !== 'settle' && ST.phase !== 'over');
-function liveV2(dt) {
-  const MV = window.KickMove, W = ST.W, aiming = ST.phase === 'draw' && D.on;
-  if (document.querySelector('.card.on')) return;
+/* the sim clock runs on real elapsed time (up to a quarter second a frame), so a slow device plays at full speed in fewer frames;
+   only the drawing is smoothed on the short dt. MV.settled ends any touch
+   after FLIGHT (or CARRY) seconds of game time, the same rule the record uses, so a flight can never wait on a frame that never comes */
+const SIMCAP = 15;
+function liveV2(dt, raw) {
+  const MV = window.KickMove, W = ST.W, aiming = ST.phase === 'draw' && D.on, g = raw == null ? dt : raw;
   if (ST.phase === 'settle' || ST.phase === 'over' || ST.phase === 'ready') { ST.rate = 0; poseV2(dt); plantAll(); return; } /* the clock stands between touches and after the end */
   if (ST.phase === 'anim' || ST.v2go) {
-    ST.rate = 1; ST.acc = (ST.acc || 0) + dt;
-    let nTicks = 0; if (ST.acc > 8 * MV.DT) ST.acc = 8 * MV.DT; /* a stalled tab catches up a little, never a burst */
+    ST.rate = 1; ST.acc = (ST.acc || 0) + g;
+    let nTicks = 0; if (ST.acc > SIMCAP * MV.DT) ST.acc = SIMCAP * MV.DT; /* a stalled tab catches up a little, never a burst */
     while (ST.acc >= MV.DT) { MV.tick(W, ST.M); ST.acc -= MV.DT; ST.clock = W.t - (ST.T0 || 0); nTicks++;
       if (MV.settled(W)) { MV.finish(W, ST.M); if (!W.end && W.dec.length >= decCapOf(ST.M)) W.end = 'time'; /* the record stops at the same touch count */ ST.acc = 0; poseV2(dt, null, 0); plantAll(); v2Settle(W); return; } }
     poseV2(dt, null, 0); plantAll(); camFlight(dt); return;
   }
+  if (document.querySelector('.card.on')) return;
   if (ST.frozen && ST.waitTo == null) { ST.rate = 0; poseV2(dt); plantAll(); if (aiming) { preview.n = (preview.n || 0) + 1; if (preview.n % 3 === 0) preview(); } return; }
   const rate = liveRate(aiming); if (rate <= 0) { ST.rate = 0; poseV2(dt); plantAll(); return; }
-  ST.rate = rate; ST.acc = (ST.acc || 0) + dt * rate;
-  let nTicks = 0; if (ST.acc > 8 * MV.DT) ST.acc = 8 * MV.DT;
+  ST.rate = rate; ST.acc = (ST.acc || 0) + g * rate;
+  let nTicks = 0; if (ST.acc > SIMCAP * MV.DT) ST.acc = SIMCAP * MV.DT;
   while (ST.acc >= MV.DT) { MV.tick(W, ST.M); ST.acc -= MV.DT; nTicks++; if (W.end) break; }
   ST.clock = W.t - (ST.T0 || 0);
   if (W.end || W.t > (ST.M.limit || 80)) { MV.before(W, ST.M, ST.T0); poseV2(dt, null, 0); v2Settle(W); return; }
@@ -509,7 +513,7 @@ function liveRate(aiming) { return (LYR && LYR.rate) ? LYR.rate({ live: !!LYR.F.
 /* default: the clock stands until he releases (then the plan bar, then Go at full speed). live/tenth: frozen while he picks a type and lines up;
    once a valid aim is held, time runs at a tenth so he can see the press; switching type freezes again until he sets the new line; release is full speed.
    The record only needs the moment he let go, so the rate is a feel and the log stays deterministic. Rate changes start from the picture on screen, no warp */
-function live(dt) { if (v2on()) return liveV2(dt); const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && ST.phase !== 'plan' && !aiming) || ST.mode === 'big' && !ST.peek) { ST.rate = 1; if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
+function live(dt, raw) { if (v2on()) return liveV2(dt, raw); const aiming = ST.phase === 'draw' && D.on; if ((ST.phase !== 'live' && ST.phase !== 'plan' && !aiming) || ST.mode === 'big' && !ST.peek) { ST.rate = 1; if (ST.phase === 'live' && ST.mode === 'big') camLive(dt); return; } if (document.querySelector('.card.on')) return;
   /* after a touch, play runs at full speed until runs settle, then freezes. This has to run even when the live layer is off, or the clock never reaches freezeAt and later touches never get the plan bar */
   if (ST.freezeAt != null && !ST.frozen) { if (ST.T0 + ST.clock >= ST.freezeAt - 1e-9) { ST.clock = ST.freezeAt - ST.T0; ST.frozen = true; ST.freezeAt = null; planUI(); }
     else if (aiming) { ST.frozen = true; ST.freezeAt = null; planUI(); }
@@ -557,13 +561,13 @@ window.__kick = { tutMenu, tutPlay, tutAfter, TUT, R3, LYR, playOn, goPlan, plan
 // ---- boot: the title over a moment from today; the players load in the background ----
 { const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; ST.played = 0; startMoment(day.moments[0]); ST.phase = 'title'; $('goPlay').classList.remove('on'); $('title').classList.add('on'); tip(''); }
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });
-const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoop(now => { const dt = Math.min(.05, (now - last) / 1000); last = now; WIND.t += dt;
+const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoop(now => { const raw = Math.min(.25, Math.max(0, (now - last) / 1000)), dt = Math.min(.1, raw); last = now; /* the sim runs on raw, drawing and springs on dt */ WIND.t += dt;
   mistMat.uniforms.uT.value = WIND.t;
   if (CAM.to) { /* critically damped spring (omega 5.6): clearer settle from the ready overhead into the action view */ const w = 5.6, h = Math.min(dt, .05); CAM.vp = CAM.vp || new THREE.Vector3(); CAM.vl = CAM.vl || new THREE.Vector3();
     for (const [x, v, g] of [[cam.position, CAM.vp, CAM.to.pos], [CAM.look, CAM.vl, CAM.to.tgt]]) { const ex = x.x - g.x, ey = x.y - g.y, ez = x.z - g.z, e = Math.exp(-w * h);
       const tx = (v.x + w * ex) * h, ty = (v.y + w * ey) * h, tz = (v.z + w * ez) * h; v.set((v.x - w * tx) * e, (v.y - w * ty) * e, (v.z - w * tz) * e); x.set(g.x + (ex + tx) * e, g.y + (ey + ty) * e, g.z + (ez + tz) * e); } if (cam.position.distanceTo(CAM.to.pos) < .03 && CAM.look.distanceTo(CAM.to.tgt) < .03) { cam.position.copy(CAM.to.pos); CAM.look.copy(CAM.to.tgt); CAM.vp.set(0, 0, 0); CAM.vl.set(0, 0, 0); } cam.lookAt(CAM.look); }
   CAM.still = !CAM.to || (cam.position.equals(CAM.to.pos) && CAM.look.equals(CAM.to.tgt));
-  live(dt); const bodyDt = ST.frozen || ST.phase === 'anim' || ST.phase === 'ready' || !ST.rate ? dt : dt * ST.rate; for (const p of [ST.keeper, ...ST.att, ...ST.def]) if (p) p.mx.update(bodyDt); tick(now, dt); plantAll();
+  live(dt, raw); const bodyDt = ST.frozen || ST.phase === 'anim' || ST.phase === 'ready' || !ST.rate ? dt : dt * ST.rate; for (const p of [ST.keeper, ...ST.att, ...ST.def]) if (p) p.mx.update(bodyDt); tick(now, dt); plantAll();
   ring.visible = ST.phase === 'ready' || ST.phase === 'live' || ST.phase === 'draw' || ST.phase === 'plan'; if (ring.visible && ST.S) { ring.position.x = ST.S.ball[0]; ring.position.z = ST.S.ball[1]; if (ST.phase !== 'ready') ring.material.opacity = .35 + .25 * Math.sin(now / 300); }
   if ((ST.phase === 'live' || ST.phase === 'draw' || ST.phase === 'plan') && ST.closeAt != null) { const left = ST.closeAt - ST.T0 - ST.clock; $('press').style.width = Math.max(0, Math.min(100, left / 4 * 100)) + '%'; $('pressW').style.opacity = 1; } else $('pressW').style.opacity = 0;
   for (const t of tags) { pv.copy(t.p).project(cam); const hw = (t.w = t.w || t.el.offsetWidth || 120) / 2 + 6; t.el.style.transform = `translate(${Math.max(hw, Math.min(innerWidth - hw, (pv.x * .5 + .5) * innerWidth))}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-130%)`; }
