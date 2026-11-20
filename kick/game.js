@@ -403,7 +403,7 @@ function reviewPro(d) { ST.phase = 'review'; clearLanes(); const from = d.from, 
   const same = bm && bm.real && mine && d.chosen && Math.hypot(bm.real.target[0] - mine.target[0], bm.real.target[1] - mine.target[1]) < 1.5;
   if (bm && bm.real && !same) lane3(from, bm.real.target, '#3E7CB1', .12, .85, 'real', `real ${pct(bm.real.p)}%`);
   if (mine && d.chosen) lane3(from, mine.kind === 'shot' ? [mine.target[0], -.2] : mine.target, '#E8622C', .2, .95, 'me', `${pct(mine.p)}%`);
-  const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : RU.WORD[d.out] || '';
+  const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : endWord(d.out);
   const note = d.touch ? 'Set up touch, not scored.' : d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : '';
   $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', note); endMark(d);
   $('rvGo').textContent = ST.mode === 'big' ? 'Next' : ST.res.end === 'open' ? 'Play on' : 'Next'; $('review').classList.add('on'); }
@@ -414,7 +414,7 @@ function review() { const d = ST.d; if (!d.opts) d.opts = []; /* a closed or tim
     const dot = new THREE.Mesh(new THREE.CircleGeometry(me ? .45 : .32, 24), flat(col, .9)); dot.rotation.x = -Math.PI / 2; dot.position.set(tgt[0], .035, tgt[1]); dot.renderOrder = 7; lanes.add(dot);
     if ((innerHeight > innerWidth || d.opts.length > 5) && !me && o.id !== d.best && o.value < .6 * best) continue; /* a tidy review: the ball played, the best and the close calls */
     const t = document.createElement('div'); t.className = 'tag' + (me ? ' me' : '') + (o.id === d.best ? ' top' : ''); t.innerHTML = `${o.offside ? 'offside ' : ''}${pct(o.p)}%`; $('tags').appendChild(t); tags.push({ el: t, p: new THREE.Vector3(tgt[0], 0, tgt[1]) }); }
-  const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : RU.WORD[d.out] || '';
+  const word = d.out === 'carry' ? 'Carried on' : d.out === 'pass' ? (d.dec >= 85 ? 'Taken in stride' : 'Found him') : endWord(d.out);
   $h('rvTitle', word); $h('rvDec', d.dec); $h('rvExe', d.exe); $h('rvNote', d.pace ? `Arrived at ${Math.round(d.pace * 3.6)} km/h.` : ''); endMark(d);
   $('rvGo').textContent = ST.res.end === 'open' ? 'Play on' : 'Next'; $('review').classList.add('on'); }
 $('goPlay').onclick = e => { e.stopPropagation(); playOn(); };
@@ -467,6 +467,8 @@ function aware(now) { if (ST.phase !== 'live' && ST.phase !== 'plan' && ST.phase
   tag.forEach((d, i) => { const p = S.A[i], a = M.A[i]; if (!p || !a || i === h || a.role === 'GK' || a.run.type === 'hold' || !G.checkingBack(M, evL(), i, T)) { d.style.display = 'none'; return; } pv.set(p[0], 2.2, p[1]).project(cam);
     if (!(pv.z < 1 && Math.abs(pv.x) < .97 && Math.abs(pv.y) < .97)) { d.style.display = 'none'; return; } d.style.display = ''; d.style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(-pv.y * .5 + .5) * Ht}px) translate(-50%,-100%)`; }); }
 // ---- the end of a move, the daily, free play and the local stats ----
+/* the end in words; a ball out over our own line is their corner, not a goal kick */
+function endWord(k) { const W = ST.W, at = W && W.event && W.event.at; if (k === 'goalkick' && at && at[1] < -60) return 'Corner to them'; return RU.WORD[k] || (k ? 'Move over' : ''); }
 const SAVE = 'kick.v2'; const prog = () => { try { return JSON.parse(localStorage.getItem(SAVE)) || { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } catch (e) { return { daily: {}, stats: {}, free: { n: 0, dec: 0, exe: 0 } }; } };
 const save = p => { try { localStorage.setItem(SAVE, JSON.stringify(p)); } catch (e) { /* private mode */ } };
 function tally(p, M, res) { const d = res.dec[0]; if (!d) return; const s = p.stats[M.phase] = p.stats[M.phase] || {}; const k = d.label || 'nothing'; s[k] = (s[k] || 0) + 1; }
@@ -477,12 +479,12 @@ function eleven(fresh) { ST.mode = 'eleven'; if (fresh) { ST.goals = 0; ST.poss 
   startMoment(G.eleven(ST.seed, { difficulty: ST.diff })); }
 function elevenEnd() { const p = prog(), r = ST.res; ST.poss = (ST.poss || 0) + 1; if (r.end === 'goal') ST.goals = (ST.goals || 0) + 1;
   p.eleven = p.eleven || { n: 0, goals: 0 }; p.eleven.n = (p.eleven.n || 0) + 1; if (r.end === 'goal') p.eleven.goals = (p.eleven.goals || 0) + 1; save(p);
-  hideCards(); clearLanes(); $h('endTitle', RU.WORD[r.end] || 'Move over'); $('endScores').innerHTML = `<span>Goals<b>${ST.goals}</b></span><span>Possessions<b>${ST.poss}</b></span>`;
+  hideCards(); clearLanes(); $h('endTitle', endWord(r.end)); $('endScores').innerHTML = `<span>Goals<b>${ST.goals}</b></span><span>Possessions<b>${ST.poss}</b></span>`;
   $h('endLine', `${r.dec.length} ${r.dec.length === 1 ? 'touch' : 'touches'}`); $('next').style.display = ''; $('next').textContent = 'Next kick'; $('share').style.display = 'none'; $('end').classList.add('on'); }
-function finish() { const p = prog(), r = ST.res, M = ST.M; tally(p, M, r); clearLanes(); const endWord = RU.WORD[r.end] || 'Move over';
+function finish() { const p = prog(), r = ST.res, M = ST.M; tally(p, M, r); clearLanes(); const endW = endWord(r.end);
   if (ST.mode === 'daily') { ST.dayLogs = [ST.lines.slice()]; const rec = RU.recordFrom(ST.day, ST.dayLogs); p.daily[ST.day.key] = { rec, logs: ST.dayLogs }; save(p); ST.rec = rec; endCard(rec); return; }
   p.free.n++; p.free.dec += r.decision; p.free.exe += r.execution; save(p); ST.played++; if (p.free.n === 20 && !ST.pro) show('Pro mode unlocked', 'Turn it on from the menu', 2600); proLabel();
-  $h('endTitle', endWord); $h('endScores', ''); $('endScores').innerHTML = `<span>Decision<b>${r.decision}</b></span><span>Execution<b>${r.execution}</b></span>`;
+  $h('endTitle', endW); $h('endScores', ''); $('endScores').innerHTML = `<span>Decision<b>${r.decision}</b></span><span>Execution<b>${r.execution}</b></span>`;
   $h('endLine', `${r.dec.length} ${r.dec.length === 1 ? 'touch' : 'touches'}`); $('next').style.display = ''; $('next').textContent = 'Next moment'; $('share').style.display = 'none'; $('end').classList.add('on'); }
 function endCard(rec) { hideCards(); $h('endTitle', `Daily No. ${rec.no}`);
   const goal = rec.end === 'goal' ? `<span>Goal<b>1</b></span>` : '';
