@@ -491,7 +491,7 @@
       const nx = hasHold.has(j) ? [0, 0] : runPos(M, j, T + tt + .2), vx = nx[0] - tgt[0], vz = nx[1] - tgt[1], vl = hyp(vx, vz), gl = hyp(tgt[0], tgt[1]) || 1;
       const f = vl > .2 ? (-tgt[0] * vx - tgt[1] * vz) / (gl * vl) : ((B[0] - tgt[0]) * -tgt[0] + (B[1] - tgt[1]) * -tgt[1]) / (gl * (hyp(B[0] - tgt[0], B[1] - tgt[1]) || 1)), bs = .72 + .28 * (f + 1) / 2;
       const off = offside(S, j, B), raw = air ? sa / (.86 - da * .003) : sg / (.97 - dg * .003), fx = FEAT.pass(raw, d, pres, bs), p = chance(air ? 'air' : 'ground', fx);
-      out.push({ id: 'p' + j, kind: 'pass', to: j, role: M.A[j].role, run: M.A[j].run.type, label: label(M, S, B, j, tgt, air), air, target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f: fx, offside: off, value: off ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * bs * 10000) / 10000 }); }
+      out.push({ id: 'p' + j, kind: 'pass', to: j, role: M.A[j].role, run: M.A[j].run.type, label: label(M, S, B, j, tgt, air), air, target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f: fx, offside: off, value: off ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * bs * (M.A[j].role === 'GK' ? GKV : 1) * 10000) / 10000 }); }
     { const gl = hyp(B[0], B[1]) || 1, cx = -B[0] / gl * .35, cz = 1, cl = hyp(cx, cz), tgt = [B[0] + cx / cl * 6, B[1] + cz / cl * 6]; if (tgt[1] > -1) tgt[1] = -1;
       const raw = lane(S, B, tgt, 4.5, M, false); let dn = 1e9, dp = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dp) dp = b; }
       const f = FEAT.carry(raw, dn, dp), p = chance('carry', f); out.push({ id: 'carry', kind: 'carry', label: 'the carry', target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
@@ -502,6 +502,8 @@
   // The receiver is whoever wins the race to the spot (a run picked up on the move), against the nearest defender's race and the lane on the way.
   // PCAL: fitted against the sim with receivers reading the ball (node /tmp/vfit.js style check, 400 seeds, about 7000 balls, ECE .04)
   const PCAL = { a: .55, b: .2 }, pcal = p => { p = clamp(p, 1e-4, 1 - 1e-4); return 1 / (1 + Math.exp(-(PCAL.a * Math.log(p / (1 - p)) + PCAL.b))); };
+  /* a ball back to our keeper is a reset: it keeps the ball but gives up the ground and the move, so it is worth less than its threat alone */
+  const GKV = .7;
   function valueAt(M, T, ev, h, tgt, o = {}) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i)); S._ev = ev;
     const d = hyp(tgt[0] - B[0], tgt[1] - B[1]), base = { id: 'free', target: [cm(tgt[0]), cm(tgt[1])], mine: true };
     if (tgt[1] > -0.6 && Math.abs(tgt[0]) < 5 && hyp(B[0], B[1]) < 40) { const gd = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / gd, 0, 1), raw = lane(S, B, [tgt[0], 0], 24, M, false), f = FEAT.shot(gd, ang, raw, Math.abs(S.K[0] - tgt[0])), p = chance('shot', f);
@@ -514,7 +516,7 @@
     let td = 1e9, dp = 1e9; S.D.concat([S.K]).forEach((q, jj) => { const e = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (e < dp) dp = e; const t = jj < S.D.length ? PH.reachTime(dP(M, jj), q, S.Dv[jj], tgt, .8, gripOf(M)) : (e > .8 ? e - .8 : 0) / 6 + M.react; if (t < td) td = t; });
     const arrive = tm > tt ? tm : tt, pa = sig(2.2 * (td - arrive) + 1) * sig(3 * (tt + .6 - tm)), pres = clamp(1 - (dp - 3.2 * tt - 1) / 7, 0, 1);
     const raw = lane(S, B, tgt, d / tt, M, air), f = FEAT.pass(raw, d, pres, .86), p = pcal(chance(air ? 'air' : 'ground', f) * pa), off = j >= 0 && offside(S, j, B);
-    return Object.assign(base, { kind: 'pass', to: j, air, label: j >= 0 ? label(M, S, B, j, tgt, air) + (tm > .5 ? ' into space' : '') : 'a ball to nobody', p: cm(p), f, offside: off, value: off || j < 0 ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * .86 * 10000) / 10000 }); }
+    return Object.assign(base, { kind: 'pass', to: j, air, label: j >= 0 ? label(M, S, B, j, tgt, air) + (tm > .5 ? ' into space' : '') : 'a ball to nobody', p: cm(p), f, offside: off, value: off || j < 0 ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * .86 * (M.A[j].role === 'GK' ? GKV : 1) * 10000) / 10000 }); }
   // every ball the search tries, best first: a ring of spots around the ball, on the ground and in the air (rules.js checks the top ones in the sim)
   function candidates(M, T, ev, h) { const S = stateAt(M, T, ev || start(M)), B = S.A[h == null ? M.carrier : h], out = [];
     for (const r of [8, 12, 17, 23, 30, 38, 47]) for (let k = 0; k < 24; k++) { const a = k * .2618, tgt = [B[0] + r * SIM.DM.msin(a), B[1] + r * SIM.DM.mcos(a)];

@@ -9,7 +9,7 @@
   const LAUNCH = Date.UTC(2026, 10, 2), MAXDEC = 4, ELEVEN_DEC = 40, DAILY_DEC = 16, DAILY_LIMIT = 80;
   /* free moments stay at 4 touches; a daily moment runs as a possession that can reach a shot (10 touch safety cap, 40 s clock); Free eleven has no touch cap */
   const WORD = { goal: 'Goal', saved: 'Saved', wide: 'Wide', over: 'Over the bar', won: 'Cut out', heavy: 'Too heavy', out: 'Out of play', stopped: 'Stopped short',
-    offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
+    offside: 'Offside', closed: 'Closed down', throw: 'Throw to them', goalkick: 'Goal kick', keeper: 'Back to the keeper', loose: 'Loose ball, ours', lost: 'Loose ball, theirs', tackled: 'Tackled', time: 'Time is up', none: 'No pass', pass: 'Taken in stride', carry: 'Carried on' };
   const r1 = v => Math.round(v * 10) / 10;
   /* a man who gets to him jockeys before he can tackle: no touch is closed down inside its first GRACE seconds */
   const GRACE = 2.8; /* enough time after Play on to read and aim before a presser ends the touch */

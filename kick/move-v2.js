@@ -141,7 +141,7 @@
     if (!LP) return { at: false, short: false, passLen: 99 };
     const passLen = hyp(LP[0] - from[0], LP[1] - from[1]);
     let at = false, bi = -1, bd = 3.5;
-    W.A.forEach((a, i) => { if (i === W.h || a.role === 'GK') return; const e = hyp(LP[0] - a.p[0], LP[1] - a.p[1]); if (e < bd) { bd = e; bi = i; at = e < 3.5; } });
+    W.A.forEach((a, i) => { if (i === W.h || (a.role === 'GK' && !GKZ(LP[1]))) return; const e = hyp(LP[0] - a.p[0], LP[1] - a.p[1]); if (a.role === 'GK' && e > 2) return; /* the keeper only when it is played to him */ if (e < bd) { bd = e; bi = i; at = e < 3.5; } });
     return { at, short: at && passLen < 15, passLen, called: bi };
   }
   /* the earliest predicted spot under 1.9 m this body can reach before the ball */
@@ -332,13 +332,15 @@
     setTgt(W.K, [tx, tz], 'jog', B, true);
   }
 
+  /* our keeper plays the ball at his feet in and around his own box: a pass back to him is received, not left to roll out */
+  const GKZ = z => z < -95;
   function pickChaser(W) {
     if (W.held) { W._chase = -1; return; }
     const q = ballXZ(W), sp = hyp(W.ball.v[0], W.ball.v[2]);
     const ahead = [q[0] + W.ball.v[0] * 0.6, q[1] + W.ball.v[2] * 0.6];
     let bi = -1, bt = 1e9;
     W.A.forEach((a, i) => {
-      if (a.role === 'GK') return;
+      if (a.role === 'GK' && !(i === W.called && GKZ(ahead[1]))) return;
       if (W.h >= 0 && i === W.h && W.event && W.event.kind === 'flight') return; /* the passer does not chase his own ball first */
       const d = hyp(a.p[0] - ahead[0], a.p[1] - ahead[1]);
       const t = d / Math.max(3, (a.P && a.P.vmax) || 8);
@@ -460,7 +462,7 @@
     /* teammates: v1 first-touch quality on emergent arrival (2.1 m reach, the same as fly() with a body) */
     if (height > 2.4) return;
     for (let i = 0; i < W.A.length; i++) {
-      const m = W.A[i]; if (i === W.kicker && left < 0.55) continue; if (m.role === 'GK') continue;
+      const m = W.A[i]; if (i === W.kicker && left < 0.55) continue; if (m.role === 'GK' && !(i === W.called && GKZ(q[1]))) continue;
       const ex = q[0] - m.p[0], ez = q[1] - m.p[1], e2 = ex * ex + ez * ez;
       const runner = i === W.called || i === W._chase;
       const scripted = !!W._aimType || (W._passLen || 0) < 15;
@@ -931,6 +933,8 @@
     W.dec.push({ t: t0, w: cm(tKick - t0), from: from.map(cm), chosen, out, dec: dsc, exe, dur, path: P.path, highBall: (W._maxY || 0) > 1.6, strike: W.event && W.event.strike, recv: out === 'pass' || out === 'loose' ? W.h : null,
       opts: list.map(q => ({ id: q.id, kind: q.kind, label: q.label, value: q.value, p: q.p, target: q.target, offside: !!q.offside, to: q.to })), best: E && E.best ? E.best.id : null, best0,
       label: opt && opt.label ? opt.label : chosen === 'shot' ? 'a shot' : out === 'pass' ? 'a pass' : (out || '') });
+    /* a ball played back to our keeper is a reset: he gathers it and the move starts again from him (a new possession), it does not run on */
+    if (!end && out === 'pass' && W.h >= 0 && W.A[W.h].role === 'GK') end = 'keeper';
     if (W.t > (M.limit || 80) && !end) end = 'time';
     W.out = out; if (end && !W.end) W.end = end; /* the live game reads the end off W */
     return { out, end };
