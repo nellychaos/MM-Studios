@@ -40,9 +40,9 @@ async function click(sel) { const r = await ev(`(() => { const e = document.quer
   if (!r) { R.notes.push('not clickable ' + sel); return false; } await mouse('mouseMoved', r[0], r[1]); await mouse('mousePressed', r[0], r[1]); await mouse('mouseReleased', r[0], r[1]); return true; }
 async function load() { await page.goto(base + (Q ? (base.includes('?') ? '&' : '?') + Q : '')); for (let i = 0; i < 400 && !(await ev('!!window.__kickReady && !!window.__kick && __kick.ready()')); i++) await sleep(150); await ev(HOOK); }
 /* a target like a player would pick, then the pull on screen that asks for it (the pull is read as if it began on the ball) */
-async function pickAim(policy, forced) { return ev(`(() => { const policy = ${JSON.stringify(policy)}; let A = ${JSON.stringify(forced || null)}; const K = __kick, S = K.ST, M = S.M, h = S.W ? S.W.h : S.res.h, T = S.T0 + S.clock, B = S.S.ball;
-  if (!A) { const L = (K.G.options(M, T, S.ev, h).list || []).filter(o => o.target && o.kind !== 'carry'), dist = Math.hypot(B[0], B[1]), shot = L.find(o => o.kind === 'shot'), by = (a, b) => (b.value || 0) - (a.value || 0); let o = null, type = 'auto';
-    if (shot && dist < 24 && (policy !== 'pass' || dist < 16)) { o = shot; type = 'shot'; }
+async function pickAim(policy, forced) { return ev(`(() => { const policy = ${JSON.stringify(policy)}; let A = ${JSON.stringify(forced || null)}, L0 = null; const K = __kick, S = K.ST, M = S.M, h = S.W ? S.W.h : S.res.h, T = S.T0 + S.clock, B = S.S.ball;
+  L0 = (K.G.options(M, T, S.ev, h).list || []); if (!A) { const L = L0.filter(o => o.target && o.kind !== 'carry'), dist = Math.hypot(B[0], B[1]), shot = L.find(o => o.kind === 'shot'), by = (a, b) => (b.value || 0) - (a.value || 0); let o = null, type = 'auto';
+    if (shot && dist < 25) { o = shot; type = 'shot'; } /* a player shoots when a chance is offered inside 25 m, whatever the plan */
     else if (policy === 'through') { o = L.filter(x => x.kind !== 'shot' && x.target[1] > B[1] + 6).sort(by)[0]; type = 'through'; }
     else if (policy === 'cross' && Math.abs(B[0]) > 12) { o = L.filter(x => x.kind !== 'shot' && Math.abs(x.target[0]) < 12 && x.target[1] > -18).sort(by)[0]; type = 'lofted'; }
     if (!o) { o = L.filter(x => x.kind !== 'shot').sort(by)[0]; type = 'auto'; } if (!o) return null;
@@ -50,7 +50,7 @@ async function pickAim(policy, forced) { return ev(`(() => { const policy = ${JS
   const L = Math.hypot(A.dx, A.dz), ux = A.dx / L, uz = A.dz / L, cam = K.cam, p = cam.position.clone(), q = cam.position.clone(); p.set(B[0], 0, B[1]).project(cam); q.set(B[0] - ux * 6, 0, B[1] - uz * 6).project(cam);
   const sx = (p.x * .5 + .5) * innerWidth, sy = (-p.y * .5 + .5) * innerHeight, ex = (q.x * .5 + .5) * innerWidth, ey = (-q.y * .5 + .5) * innerHeight, dl = Math.hypot(ex - sx, ey - sy) || 1, full = .34 * Math.min(innerWidth, innerHeight);
   const px = A.type === 'carry' ? full * Math.min(1, (L - 1.5) / 12.5) : full * Math.pow(Math.max(.02, (Math.min(L, 44) - 2) / 46), 1 / 1.15);
-  return { A, dir: [(ex - sx) / dl, (ey - sy) / dl], px: Math.max(14, px) }; })()`); }
+  return { A, offered: !!(L0 && L0.some(o => o.kind === 'shot')), dir: [(ex - sx) / dl, (ey - sy) / dl], px: Math.max(14, px) }; })()`); }
 async function settle(limitMs = 240000) { const w0 = Date.now(); let s, t0 = null;
   while (Date.now() - w0 < limitMs) { s = await ST(); if (s.rv || s.endc || s.tutEnd || s.title || s.go) return s; if ((s.ph === 'live' || s.ph === 'plan') && s.frozen && s.waitTo == null) return s;
     if (t0 == null) t0 = s.t; if (s.ph === 'anim' && s.t - t0 > 14) { R.unresolved.push({ s }); await snap('unresolved'); return { ...s, stall: 'unresolved' }; } await sleep(120); }
@@ -65,7 +65,7 @@ async function touch(policy, forced) { const g = await pickAim(policy, forced); 
   const b0 = await ev('(() => { const W = __kick.ST.W; return W ? [W.ball.p[0], W.ball.p[2], W.dec.length] : null; })()'); await click('#goKick'); R.touches++;
   let fired = false; for (let i = 0; i < 40 && !fired; i++) { await sleep(100); fired = await ev(`(() => { const S = __kick.ST, b0 = ${JSON.stringify(b0)}; if (!S.W || !b0) return S.phase === 'anim'; return S.W.dec.length > b0[2] || Math.hypot(S.W.ball.p[0] - b0[0], S.W.ball.p[2] - b0[1]) > .4 || S.phase === 'anim'; })()`); }
   if (!fired) { R.kickFail.push({ why: 'Go did not kick', s: await ST(), A: g.A }); await snap('nokick'); return 'nokick'; }
-  R.kicks++; await settle(); const o = await ev('(() => { const W = __kick.ST.W; return W ? { end: W.end, out: W.out, h: W.h } : null; })()'); R.outcomes.push({ type: g.A.type, L: +Math.hypot(g.A.dx, g.A.dz).toFixed(1), ...o }); return o; }
+  R.kicks++; await settle(); const o = await ev('(() => { const W = __kick.ST.W; return W ? { end: W.end, out: W.out, h: W.h } : null; })()'); R.outcomes.push({ type: g.A.type, L: +Math.hypot(g.A.dx, g.A.dz).toFixed(1), offered: g.offered, ...o }); return o ? { ...o, offered: g.offered } : o; }
 async function eleven(n) { await load(); await snap('title'); await click('#pFree'); await sleep(400); const pol = ['best', 'through', 'cross', 'pass', 'best']; let poss = 0, k = 0, guard = 0;
   while (poss < n && guard++ < n * 30) { const s = await settle(); if (s.stall) { await ev('__kick.ST.mode = "eleven"; document.getElementById("next").click()'); poss++; continue; }
     if (s.go) { await click('#goPlay'); await sleep(300); continue; } if (s.rv) { await click('#rvGo'); await sleep(300); continue; }
@@ -76,7 +76,7 @@ async function daily(n) { for (let d = 0; d < n; d++) { const key = new Date(Dat
   await click('#pDaily'); await sleep(400); const day = { key, touches: 0, shot: false, end: null }; let guard = 0, k = 0;
   while (guard++ < 40) { const s = await settle(); if (s.stall) { day.end = 'stall'; break; } if (s.go) { await click('#goPlay'); await sleep(300); continue; } if (s.rv) { await click('#rvGo'); await sleep(300); continue; }
     if (s.endc) { const e = await ev('({ end: __kick.ST.res.end, rec: __kick.ST.rec })'); day.end = e.end; day.score = e.rec && e.rec.score; day.recEnd = e.rec && e.rec.end; if (day.recEnd !== day.end) R.notes.push(`daily ${key} record ${day.recEnd} against played ${day.end}`); await snap('daily-' + key); break; }
-    if (s.ph === 'live' || s.ph === 'plan') { const o = await touch(k > 3 ? 'best' : ['through', 'best', 'cross', 'best'][k % 4]); k++; day.touches++; if (o && ['goal', 'saved', 'wide', 'over'].includes(o.end)) day.shot = true; continue; } await sleep(200); }
+    if (s.ph === 'live' || s.ph === 'plan') { const o = await touch(k > 3 ? 'best' : ['through', 'best', 'cross', 'best'][k % 4]); k++; day.touches++; if (o && o.offered) day.offered = true; if (o && ['goal', 'saved', 'wide', 'over'].includes(o.end)) day.shot = true; continue; } await sleep(200); }
   R.daily.push(day); } }
 async function tut() { await load(); const n = await ev('__kick.TUT.LESSONS.length');
   for (let i = 0; i < n; i++) { await ev('localStorage.clear(); 1'); if (i === 0) await click('#pTut'); else await ev('__kick.tutMenu(); 1'); await sleep(300); await click(`#tutList button:nth-child(${i + 1})`); await sleep(400);
@@ -92,7 +92,7 @@ try { R.trace = await ev(`(() => { const T = window.__pt; if (!T) return null; c
 R.errors = page.errors.filter(e => !/favicon|Failed to load resource/.test(e)); R.wallS = Math.round((Date.now() - t0) / 1000);
 const tr = R.trace || {}, mism = R.daily.filter(d => d.recEnd !== d.end).length;
 const sum = { size: R.size, touches: R.touches, kicks: R.kicks, kickFail: R.kickFail.length, unresolved: R.unresolved.length, softlock: R.softlock.length, possessions: R.possessions, ends: R.ends, goals: R.goals,
-  daily: R.daily.map(d => `${d.key} ${d.end}${d.shot ? ' shot' : ''}`), dailyMismatch: mism, tut: R.tut.map(l => `${l.id} ${(l.result || '').split(' | ')[0]}`), errors: R.errors.length, tele: tr.tele, flip: tr.flip, overlap: tr.overlap, offscreen: tr.offscreen, stuck: tr.stuck, frameMs: { p50: tr.p50, p95: tr.p95, early: tr.early, late: tr.late }, wallS: R.wallS };
+  daily: R.daily.map(d => `${d.key} ${d.end}${d.shot ? ' shot' : d.offered ? ' offered' : ''}`), dailyMismatch: mism, tut: R.tut.map(l => `${l.id} ${(l.result || '').split(' | ')[0]}`), errors: R.errors.length, tele: tr.tele, flip: tr.flip, overlap: tr.overlap, offscreen: tr.offscreen, stuck: tr.stuck, frameMs: { p50: tr.p50, p95: tr.p95, early: tr.early, late: tr.late }, wallS: R.wallS };
 if (SHOTS) fs.writeFileSync(`${SHOTS}/smoke.json`, JSON.stringify(R, null, 1));
 console.log(JSON.stringify(sum, null, 1)); if (R.errors.length) console.log(R.errors.slice(0, 5).join('\n'));
 const bad = sum.kickFail + sum.unresolved + sum.softlock + sum.errors + (sum.stuck || 0) + mism + R.tut.filter(l => l.result === 'stall').length;
