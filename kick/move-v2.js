@@ -364,6 +364,38 @@
       else { const sg = cr < 0 ? -1 : 1, px = -hz * sg, pz = hx * sg, nx = hx * c + px * sn, nz = hz * c + pz * sn, n = hyp(nx, nz) || 1; A.h = [nx / n, nz / n]; }
     };
     W.A.forEach(faceStill); W.D.forEach(faceStill); if (!W.K._locked) faceStill(W.K);
+    if (LY.F && LY.F.space) space(W);
+  }
+
+  /* players keep their space (layer 'space'): bodies in the sim, not only in the drawing, stay apart.
+     1. Separation between teammates, ported from Yuka's SeparationBehavior (MIT, (c) Mugen87, github.com/Mugen87/yuka): each mate inside
+        SEP.r adds the unit vector away from him divided by the distance; the sum, weighted and capped like a Yuka vehicle's maxForce, is an
+        acceleration on the velocity, so mates ease apart instead of standing on each other. Opponents are left to mark tight.
+     2. A hard gap: no two mates closer than GAP and no two opponents closer than GAP_OPP (shoulder to shoulder, so a marker can stay tight),
+        pushed apart along the line between them by weight.
+        The man on the ball is never moved (weight 0) and an opponent may come to GAP_BALL of him, so a tackle or a close down still lands.
+        A diving keeper is not moved. The called man and the chaser give way less (0.3), so a run onto the ball keeps its line.
+     Fixed order, only + - * / and sqrt, so the record replays to the bit as before. */
+  const SEP = { r: 1.6, w: 6, max: 4 }, GAP = 0.9, GAP_OPP = 0.6, GAP_BALL = 0.55;
+  function space(W) {
+    const B = [], ball = W.h >= 0 && (W.held || W.carry) ? W.h : -1;
+    W.A.forEach((a, i) => B.push({ a, s: 0, w: i === ball ? 0 : (i === W.called || i === W._chase) ? 0.3 : 1, c: i === ball }));
+    W.D.forEach(d => B.push({ a: d, s: 1, w: 1, c: false }));
+    B.push({ a: W.K, s: 1, w: W.K._locked ? 0 : 1, c: false });
+    const n = B.length;
+    for (let i = 0; i < n; i++) { const P = B[i]; if (!P.w || P.c) continue; let fx = 0, fz = 0;
+      for (let j = 0; j < n; j++) { if (j === i) continue; const Q = B[j]; if (Q.s !== P.s || Q.c) continue;
+        const dx = P.a.p[0] - Q.a.p[0], dz = P.a.p[1] - Q.a.p[1]; let l = Math.sqrt(dx * dx + dz * dz); if (l >= SEP.r) continue; if (l === 0) l = 0.0001;
+        fx += dx / l / l; fz += dz / l / l; }
+      if (!fx && !fz) continue; fx *= SEP.w; fz *= SEP.w; const f = Math.sqrt(fx * fx + fz * fz);
+      if (f > SEP.max) { fx = fx / f * SEP.max; fz = fz / f * SEP.max; }
+      P.a.v[0] += fx * P.w * DT; P.a.v[1] += fz * P.w * DT; }
+    for (let it = 0; it < 2; it++) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const P = B[i], Q = B[j], ws = P.w + Q.w; if (!ws) continue;
+      const min = P.s === Q.s ? GAP : (P.c || Q.c) ? GAP_BALL : GAP_OPP;
+      let dx = Q.a.p[0] - P.a.p[0], dz = Q.a.p[1] - P.a.p[1], d = Math.sqrt(dx * dx + dz * dz); if (d >= min) continue;
+      if (d < 1e-6) { dx = (i & 1) ? 1 : -1; dz = 0; d = 1; } /* stacked exactly: split across the pitch, decided by index, not chance */
+      const k = (min - d) / ws, ux = dx / d, uz = dz / d;
+      P.a.p[0] -= ux * k * P.w; P.a.p[1] -= uz * k * P.w; Q.a.p[0] += ux * k * Q.w; Q.a.p[1] += uz * k * Q.w; }
   }
 
   function stepBall(W, M) {
@@ -372,12 +404,18 @@
       const H = W.A[W.h], hx = H.h[0], hz = H.h[1], sp = hyp(H.v[0], H.v[1]);
       const px = H.p[0] + hx * HOLD, pz = H.p[1] + hz * HOLD;
       const k = 0.45;
-      W.ball.p[0] += (px - W.ball.p[0]) * k; W.ball.p[2] += (pz - W.ball.p[2]) * k; W.ball.p[1] = SIM.R;
+      if (W._heldH !== W.h) { W._heldH = W.h; W._heldAt = W.t; }
+      if (LY.F && LY.F.space) { /* he takes the ball in: it rolls to his feet at his own pace plus GATHER m/s, never in one jump from the edge of his reach */
+        const ex = px - W.ball.p[0], ez = pz - W.ball.p[2], e = hyp(ex, ez), mv = Math.min(e * k, (sp + GATHER) * DT), f = e > 1e-9 ? mv / e : 0;
+        W.ball.p[0] += ex * f; W.ball.p[2] += ez * f; }
+      else { W.ball.p[0] += (px - W.ball.p[0]) * k; W.ball.p[2] += (pz - W.ball.p[2]) * k; }
+      W.ball.p[1] = SIM.R;
       W.ball.v[0] = H.v[0]; W.ball.v[1] = 0; W.ball.v[2] = H.v[1];
       W.ball.rest = sp < .2;
       W.K._locked = false;
       return;
     }
+    W._heldH = -1;
     const wind = (M.wind || [0, 0]);
     W.K._locked = false;
     for (let k = 0; k < BALL_SUB; k++) {
@@ -907,7 +945,12 @@
   /* the watchdog: a touch is over when the ball is at someone's feet, or the carry is done, or after FLIGHT (CARRY) seconds of game time
      whatever happened; finish() then reads a ball nobody has as stopped and the move ends. The live game and the record share it */
   const FLIGHT = 8, CARRY = 6;
-  function settled(W) { const P = W._pend; if (!P || W.end) return true; return P.carry ? !W.carry || W.t - P.tKick >= CARRY : W.held || W.t - P.tKick >= FLIGHT; }
+  /* layer 'space': a received ball is settled once it is at his feet (within GATHERED of the hold point) or GATHER_T after he took it,
+     so the clock never stops with the ball still at the edge of his reach. Off: settled the moment he has it, as before */
+  const GATHER = 20, GATHERED = 0.6, GATHER_T = 0.25;
+  function gathered(W) { if (!(LY.F && LY.F.space) || W.h < 0) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD, pz = H.p[1] + H.h[1] * HOLD;
+    return hyp(W.ball.p[0] - px, W.ball.p[2] - pz) < GATHERED || W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t) >= GATHER_T; }
+  function settled(W) { const P = W._pend; if (!P || W.end) return true; return P.carry ? !W.carry || W.t - P.tKick >= CARRY : (W.held && gathered(W)) || W.t - P.tKick >= FLIGHT; }
   function finish(W, M) {
     const P = W._pend; if (!P) return { end: W.end || null }; W._pend = null;
     const { line, from, tKick, E, t0 } = P, hyp2 = hyp, dur = cm(W.t - tKick); let chosen = null, out, end = null;

@@ -434,7 +434,7 @@ LYback();
   ok(LY.set('-press').indexOf('press') < 0 && LY.F.shadow && !LY.F.press && !LY.F.live, 'layers: ?layers=-press turns only that layer off');
   ok(LY.set('calm,press,gap').length === 2 && LY.F.press && LY.F.gap && !LY.F.shadow, 'layers: calm then named switches');
   ok(LY.set('nonsense, press').indexOf('press') >= 0 && LY.set('all,-live').indexOf('live') < 0, 'layers: unknown names and all minus live');
-  ok(LY.NAMES.length === 11 && LY.LIST.every(x => x[1] && x[2] && !/[\u2013\u2014!]|--/.test(x[1] + x[2])), 'layers: every switch has a plain label and a line (no dashes, no exclamation marks)');
+  ok(LY.NAMES.length === 12 && LY.LIST.every(x => x[1] && x[2] && !/[\u2013\u2014!]|--/.test(x[1] + x[2])), 'layers: every switch has a plain label and a line (no dashes, no exclamation marks)');
   LY.set('calm,press,gap'); ok(G.OPT.pair && G.OPT.onPass && G.OPT.gap && !G.OPT.shadow, 'layers: the M5 switches read the central config'); G.OPT.shadow = true; ok(LY.F.shadow, 'layers: and write it');
   LY.set('calm'); { const M = G.make(9, .5), { r } = RU.bot(M); ok(!r.ev.some(e => e.kind === 'hold' && e.v) && !r.ev.some(e => e.steer), 'layers: calm holds carry no coast and no steer'); }
   { LY.set('calm'); const a = G.make(14), ra = RU.play(a, []), A = G.stateAt(a, 2.5, ra.ev); LY.set('all,-move'); const b = G.make(14), rb = RU.play(b, []), B = G.stateAt(b, 2.5, rb.ev); LY.set('calm');
@@ -506,6 +506,15 @@ LYback();
   const words = ['Free eleven', 'Goal kick', 'Build and score', 'Next kick', '1 goal in 3', '2 goals in 7'].concat(...[1, 2, 3].map(s => { const M = G.eleven(s); return [M.name, M.stateTxt].concat(G.options(M, 0).list.map(o => o.label)); }));
   ok(words.every(w => typeof w === 'string' && !/[–—!]|\s-\s|^-/.test(w)), 'Free eleven player copy has no dashes or exclamation marks');
   ok(G.PHASE_IDS.length === 6 && !G.PHASE_IDS.includes('goalkick'), 'make() still has six phases, not the goal kick'); }
+{ /* space (repair step 1): bodies keep their space in the sim, not only in the drawing; the record replays to the bit; off is the old model */
+  const sv = Object.assign({}, LY.F), gaps = on => { LY.F.space = on; let mate = 9, all = 9; const runs = [];
+    for (let s = 1; s <= 12; s++) { const { r } = RU.bot(G.make(s, .5)); runs.push(J(r.dec)); for (const f of r.W.hist) { const B = f.A.map(p => [p, 0]).concat(f.D.map(p => [p, 1]), [[f.K, 1]]);
+      for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const d = Math.hypot(B[i][0][0] - B[j][0][0], B[i][0][1] - B[j][0][1]); if (d < all) all = d; if (B[i][1] === B[j][1] && d < mate) mate = d; } } }
+    return { mate, all, runs }; };
+  const a = gaps(true), b = gaps(true), o = gaps(false); Object.assign(LY.F, sv);
+  ok(a.mate > .85 && a.all > .5, 'space: mates never closer than 0.9 m in the sim, nobody inside anybody ' + a.mate.toFixed(2) + ' ' + a.all.toFixed(2));
+  ok(a.runs.every((x, i) => x === b.runs[i]), 'space: the same seed plays the same twice');
+  ok(o.all < .5, 'space off: the old model, where bodies could stand on each other ' + o.all.toFixed(2)); }
 { /* Tutorial: every lesson loads from its phase and seed, starts open, a scripted run of the frozen game passes it, a wrong ball does not */
   const TU = require('./tutorial.js'), ids = TU.LESSONS.map(l => l.id);
   ok(TU.LESSONS.length >= 6 && TU.LESSONS.length <= 8 && new Set(ids).size === ids.length, 'tutorial: six to eight lessons with their own ids ' + ids.join(','));

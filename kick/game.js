@@ -89,7 +89,8 @@ const face = (p, x, z, tx, tz) => { p.root.position.set(x, 0, z); if (Math.hypot
 function move(p, x, z, tx, tz, dt, opts) { /* render follow: a critically damped spring (omega 14, about 0.15 s) on top of the model, so a change of velocity at a touch blends instead of kinking; a gap over 6 m is a new scene and cuts */
   /* render follow on the offset from the model (critically damped, omega 10): velocity stays continuous through a kink, so a run or dribble
      start blends over about 0.2 s and a receiver bleeds his arrival speed over about 0.4 s instead of freezing; no lag at steady pace */
-  if (dt > 0 && dt < .1 && p.fp && Math.hypot(x - p.fp[0], z - p.fp[1]) < 6) { const w = 10, e = Math.exp(-w * dt); for (let k = 0; k < 2; k++) { const g = k ? z : x, mv = (g - p.gp[k]) / dt, o = p.fp[k] - p.gp[k], ov = p.fv[k] - mv, t = (ov + w * o) * dt, no = (o + t) * e, nv = (ov - w * t) * e; p.gp[k] = g; p.fp[k] = g + no; p.fv[k] = mv + nv; } x = p.fp[0]; z = p.fp[1]; } else { p.fp = [x, z]; p.gp = [x, z]; p.fv = [0, 0]; }
+  if (opts && opts.snap) { p.fp = [x, z]; p.gp = [x, z]; p.fv = [0, 0]; p.rp = [x, z]; } /* the clock stands: drawn exactly where the sim has him */
+  else if (dt > 0 && dt < .1 && p.fp && Math.hypot(x - p.fp[0], z - p.fp[1]) < 6) { const w = 10, e = Math.exp(-w * dt); for (let k = 0; k < 2; k++) { const g = k ? z : x, mv = (g - p.gp[k]) / dt, o = p.fp[k] - p.gp[k], ov = p.fv[k] - mv, t = (ov + w * o) * dt, no = (o + t) * e, nv = (ov - w * t) * e; p.gp[k] = g; p.fp[k] = g + no; p.fv[k] = mv + nv; } x = p.fp[0]; z = p.fp[1]; } else { p.fp = [x, z]; p.gp = [x, z]; p.fv = [0, 0]; }
   /* never faster than a body: if the model jumps (a re-read aim moves a run), the drawn man closes the gap at up to 11 m/s instead of warping */
   if (dt > 0 && p.rp && Math.hypot(x - p.rp[0], z - p.rp[1]) < 6) { const ex = x - p.rp[0], ez = z - p.rp[1], d = Math.hypot(ex, ez), mx = 11 * dt; if (d > mx) { x = p.rp[0] + ex * mx / d; z = p.rp[1] + ez * mx / d; } } p.rp = [x, z];
   const o = p.root.position, dx = x - o.x, dz = z - o.z, raw = dt > 0 ? Math.hypot(dx, dz) / dt : 0; p.sp = p.sp == null ? raw : p.sp + (raw - p.sp) * Math.min(1, dt * 6); const sp = (opts && opts.sp != null) ? (p.msp = (p.msp == null ? opts.sp : p.msp + (opts.sp - p.msp) * Math.min(1, Math.max(dt, 0) * 8)), (dt > 0 ? p.sp : p.msp)) : p.sp;
@@ -179,19 +180,21 @@ function overCam(snap) { const S = ST.S, bl = S.ball, rad = ST.M && ST.M.eleven 
   CAM.to = { pos, tgt: c }; if (snap) { cam.position.copy(pos); CAM.look.copy(c); cam.lookAt(c); } lod(); }
 
 function poseV2(dt, ballOver) {
-  const MV = window.KickMove, u = MV.DT ? Math.max(0, Math.min(1, (ST.acc || 0) / MV.DT)) : 1, V = MV.view(ST.W, u);
+  /* layer 'space': the sim keeps bodies apart, so the drawing shows the sim as it is (no drawn push), and while the clock stands
+     (the decide frame, between touches) every man is drawn exactly where the sim has him, the carrier on the ball. Off: the old drawn push */
+  const MV = window.KickMove, SP = !!LYR.F.space, still = SP && ST.rate === 0 && ST.phase !== 'anim', u = still ? 1 : MV.DT ? Math.max(0, Math.min(1, (ST.acc || 0) / MV.DT)) : 1, V = MV.view(ST.W, u);
   const S = { T: V.T, A: V.A.map(p => [p.x, p.z]), D: V.D.map(p => [p.x, p.z]), Av: V.A.map(p => [p.vx, p.vz]), Dv: V.D.map(p => [p.vx, p.vz]), Dh: V.D.map(p => [p.hx, p.hz]), K: [V.K.x, V.K.z], ball: [V.ball.x, V.ball.z], h: V.held ? V.h : -1 };
   ST.S = S; const b = ballOver || [V.ball.x, Math.max(SIM.R, V.ball.y), V.ball.z];
   if (loaded) { ST.att.forEach((P, i) => { if (i >= V.A.length) P.root.visible = false; });
     /* drawn bodies never stand inside each other (either team): a soft, continuous push apart, the man on the ball held still; the sim is untouched */
     const BX = [...V.A.map((p, i) => ({ x: p.x, z: p.z, w: i === S.h ? 0 : 1 })), ...V.D.map(p => ({ x: p.x, z: p.z, w: 1 })), { x: V.K.x, z: V.K.z - .3, w: ST.keeper && ST.keeper.diving ? 0 : 1 }], MIN = .8;
-    for (let it = 0; it < 2; it++) for (let i = 0; i < BX.length; i++) for (let j = i + 1; j < BX.length; j++) { const a = BX[i], c = BX[j], dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
+    if (!SP) for (let it = 0; it < 2; it++) for (let i = 0; i < BX.length; i++) for (let j = i + 1; j < BX.length; j++) { const a = BX[i], c = BX[j], dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
       if (d >= MIN || d < 1e-4 || a.w + c.w === 0) continue; const k = (MIN - d) / (a.w + c.w); a.x -= dx / d * k * a.w; a.z -= dz / d * k * a.w; c.x += dx / d * k * c.w; c.z += dz / d * k * c.w; }
     V.A.forEach((p, i) => { const x = BX[i].x, z = BX[i].z;
       const P = ST.att[i]; P.root.visible = true; const tx = i === S.h ? x : b[0], tz = i === S.h ? z + 5 : b[2];
-      move(P, x, z, tx, tz, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); });
-    ST.def.forEach((P, i) => { const p = V.D[i]; P.root.visible = !!p; if (p) { const q = BX[V.A.length + i]; move(P, q.x, q.z, q.x + p.hx * 5, q.z + p.hz * 5, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true }); } });
-    ST.keeper.root.visible = true; const kq = BX[BX.length - 1]; if (!ST.keeper.diving) move(ST.keeper, kq.x, kq.z, b[0], b[2], dt, { sp: Math.hypot(V.K.vx, V.K.vz), h: [V.K.hx, V.K.hz], follow: true }); }
+      move(P, x, z, tx, tz, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true, snap: still }); });
+    ST.def.forEach((P, i) => { const p = V.D[i]; P.root.visible = !!p; if (p) { const q = BX[V.A.length + i]; move(P, q.x, q.z, q.x + p.hx * 5, q.z + p.hz * 5, dt, { sp: Math.hypot(p.vx, p.vz), h: [p.hx, p.hz], follow: true, snap: still }); } });
+    ST.keeper.root.visible = true; const kq = BX[BX.length - 1]; if (!ST.keeper.diving) move(ST.keeper, kq.x, kq.z, b[0], b[2], dt, { sp: Math.hypot(V.K.vx, V.K.vz), h: [V.K.hx, V.K.hz], follow: true, snap: still }); }
   ball.position.set(b[0], Math.max(SIM.R, b[1]), b[2]); return S; }
 const decCapOf = M => M.daily ? RU.DAILY_DEC : M.eleven ? RU.ELEVEN_DEC : RU.MAXDEC;
 function v2Settle(W) {
@@ -560,7 +563,7 @@ $('next').onclick = () => { if (ST.mode === 'big') bigPlay((ST.bigI + 1) % BIG.l
 const proLabel = () => { const p = prog(), n = (p.free.n || 0) + Object.keys(p.daily).length * 3; $('pPro').textContent = 'Pro mode ' + (ST.pro ? 'on' : n >= 20 ? 'off, unlocked' : 'off'); };
 { const p = prog(); ST.pro = !!p.pro; proLabel(); }
 $('pPro').onclick = () => { const p = prog(); ST.pro = !ST.pro; p.pro = ST.pro; save(p); proLabel(); };
-window.__kick = { tutMenu, tutPlay, tutAfter, TUT, R3, LYR, playOn, goPlan, planRead, clearPlan, preview, nextTouch, POOL, BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, MV: window.KickMove, ready: () => !!POOL.ok };
+window.__kick = { tutMenu, tutPlay, tutAfter, TUT, R3, LYR, playOn, goPlan, planRead, clearPlan, preview, nextTouch, POOL, BIG, bigPlay, bigMenu, bigEnd, frameCam, cam, CAM, ST, G, RU, submit, startMoment, daily, free, review, finish, shareText, MV: window.KickMove, ballMesh: ball, ready: () => !!POOL.ok };
 // ---- boot: the title over a moment from today; the players load in the background ----
 { const day = RU.daily(CORE.dateKey()); $h('dayNo', `Daily No. ${Math.max(1, day.no)}`); ST.day = day; ST.played = 0; startMoment(day.moments[0]); ST.phase = 'title'; $('goPlay').classList.remove('on'); $('title').classList.add('on'); tip(''); }
 ready.then(() => { window.__kickReady = true; }).catch(e => { document.body.dataset.err = String(e); window.__kickReady = true; });
