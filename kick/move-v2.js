@@ -164,7 +164,7 @@
 
   /* layer 'phys' runs: where the receiver meets the ball. The earliest spot on its path he can reach first, but not more than MEETBACK short
      of where it was aimed (he steps to it and onto its line, he does not run back to the passer); if he cannot make any of those, the earliest he can */
-  const MEETBACK = 3.5, MARK = { r: 20, take: 9, gap: 1.3, ball: 0.7 };
+  const MEETBACK = 3.5;
   function meetOf(A, PP, env, tNow, land) {
     if (!PP) return null; const t0 = PP.t0 || 0; let first = null;
     for (const q of PP) {
@@ -232,6 +232,10 @@
       if (!W.held && (i === W._chase || i === W.called)) {
         /* layer 'phys' runs: a ball played to feet (or any pass that is not a through ball) is met, not waited for: he goes to the
            earliest spot on its path he can reach before it, at pace, and takes it there */
+        if (ph('runs') && i === W.called && hyp(W.ball.v[0], W.ball.v[2]) < 5 && (W.ft || 0) > 0.6) { /* a dying ball is gone for, wherever it was aimed */
+          const hit = W._PP ? interceptOf(a, W._PP, envOf(M), 0.6, 6, W.ft || 0) : null, q = hit ? [hit[0], hit[1]] : ballXZ(W);
+          setTgt(a, place(q[0], q[1]), 'sprint', ballXZ(W), true, true); return;
+        }
         if (ph('runs') && i === W.called && W._PP && W._aimType !== 'through' && !W._deepThrough && hyp(W.ball.v[0], W.ball.v[2]) >= 5) {
           const hit = meetOf(a, W._PP, envOf(M), W.ft || 0, W._land || W._aimLand);
           if (hit && Math.abs(hit[0]) < 32.5 && hit[1] > -104 && hit[1] < -2) { setTgt(a, place(hit[0], hit[1]), 'sprint', [W.ball.p[0], W.ball.p[2]], true, true); return; }
@@ -339,27 +343,15 @@
       }
       return { tx, tz, tier, row: d.row, press: j === pj, engage };
     });
-    /* layer 'phys' defend: men near the ball are marked, goal side and a little ball side, so a pass into them is contested at the
-       receive and their first touch is under a man. The nearest free defender (not the presser, not one recovering) takes the nearest
-       attacker inside MARK.r of the ball, if he is within MARK.take of him */
-    if (ph('defend') && !PPX.NOMARK) { const used = {}; if (pj >= 0) used[pj] = 1;
-      const att = []; W.A.forEach((a, i) => { if (i === W.h || a.role === 'GK') return; const e = hyp(a.p[0] - B[0], a.p[1] - B[1]); if (e < MARK.r) att.push([e, i]); });
-      att.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-      for (const [, i] of att) { const a = W.A[i]; let bj = -1, bd = MARK.take;
-        W.D.forEach((d, j) => { if (used[j] || d.recover) return; const e = hyp(d.p[0] - a.p[0], d.p[1] - a.p[1]); if (e < bd) { bd = e; bj = j; } });
-        if (bj < 0) continue; used[bj] = 1;
-        let gx = -a.p[0], gz = -a.p[1], gl = hyp(gx, gz) || 1; gx /= gl; gz /= gl; let bx = B[0] - a.p[0], bz = B[1] - a.p[1], bl = hyp(bx, bz) || 1; bx /= bl; bz /= bl;
-        let ux = gx + bx * MARK.ball, uz = gz + bz * MARK.ball, ul = hyp(ux, uz) || 1; ux /= ul; uz /= ul;
-        want[bj].tx = a.p[0] + ux * MARK.gap; want[bj].tz = a.p[1] + uz * MARK.gap; want[bj].tier = 'run'; want[bj].mark = i; } }
     /* gap fill: pull or push the back row, still only as targets */
-    const bi = want.map((w, j) => w.row === 0 && !W.D[j].recover && !w.press && w.mark == null ? j : -1).filter(j => j >= 0).sort((ia, ib) => want[ia].tx - want[ib].tx);
+    const bi = want.map((w, j) => w.row === 0 && !W.D[j].recover && !w.press ? j : -1).filter(j => j >= 0).sort((ia, ib) => want[ia].tx - want[ib].tx);
     for (let k = 1; k < bi.length; k++) {
       const ia = bi[k - 1], ib = bi[k], g = want[ib].tx - want[ia].tx;
       if (g > 11) { const pull = Math.min((g - 11) * .48, 3.0); want[ia].tx += pull / 2; want[ib].tx -= pull / 2; }
       else if (g < 7.2) { const push = Math.min((7.2 - g) * .35, 1.6); want[ia].tx -= push / 2; want[ib].tx += push / 2; }
     }
     W.D.forEach((d, j) => {
-      if (!W.held && W._PP) {
+      if (!W.held && W._PP && !(ph('defend') && (W.ft || 0) < ((d.P && d.P.react) || 0.25) + DREAD)) { /* layer 'phys': he reads the pass before he goes for it */
         const env = envOf(M), hit = interceptOf(d, W._PP, env, (d.P && d.P.inter) || 0.75, 3, W.ft || 0);
         if (hit) {
           const ox = (d.ox != null ? d.ox : (M.D[j] && M.D[j].ox) || d.p[0]), oz0 = d.p[1];
@@ -567,8 +559,8 @@
     if (W.end || W.held) return;
     const b = W.ball, q = [b.p[0], b.p[2]], height = b.p[1], sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
     const left = W.kickT != null ? (W.ft != null ? W.ft : Math.max(0, W.t - W.kickT)) : 9;
-    if (left < 0.55 && ph('defend') && height0(b) < 1.6 && !(W.event && W.event.strike && W.event.strike.target && W.event.strike.target[1] > 0)) {
-      /* layer 'phys': a man standing in the lane blocks the pass at once, even before anyone else may touch it */
+    if (left < 0.55 && ph('defend') && height0(b) < 1.6) {
+      /* layer 'phys': a man standing in the lane blocks the pass or the shot at once, even before anyone else may touch it */
       let dm = 1e9; for (let i = 0; i < W.A.length; i++) { const m = W.A[i]; if (i === W.kicker || m.role === 'GK') continue; const e = hyp(b.p[0] - m.p[0], b.p[2] - m.p[1]); if (e < dm) dm = e; }
       if (defend(W, M, b, [b.p[0], b.p[2]], b.p[1], 0, left, dm, W._HS || 1, true)) return;
     }
@@ -652,7 +644,9 @@
       /* mid and long balls, especially under a man, are heavier first touches */
       let tq = tqG;
       if (!toFeet && (W._passLen || 0) >= 15) tq = tqG * (1.12 + ((W._passLen || 0) >= 30 ? 0.12 : 0) + (dn < 5 ? 0.16 * (1 - dn / 5) : 0) + (height > 0.8 ? 0.08 : 0));
-      if (tq > 1 && runner && scripted && (sp < 8 || dn >= 3 || W._aimType === 'through')) tq = 1;
+      /* layer 'phys': a ball taken at full stretch is a worse touch; the scripted runner's clean touch guarantee is gone with the scripted reach */
+      if (PRc) { const fr = Math.sqrt(e2) / reach; if (fr > 0.55) tq += PPX.STRETCHQ * (fr - 0.55) / 0.45; }
+      if (tq > 1 && runner && scripted && !PRc && (sp < 8 || dn >= 3 || W._aimType === 'through')) tq = 1;
       if (tq > 1) {
         /* heavy first touch: the ball runs on, this kick is not a clean pass */
         const sl = 0.45 + 0.2 * clamp(tq - 1, 0, 1);
@@ -724,8 +718,12 @@
      He controls it if it comes at him slower than his control pace (CTRL, by his reading, height and stretch, a little hashed variance),
      otherwise it comes off him: reflected off his body with energy lost and a hashed spin sideways, a loose ball for whoever is first.
      Only + - * / and sqrt, the hash for the variance, so the record replays exactly. */
-  const PPX = Object.assign({ DLANE: 11, FOOT: 1.0, FOOT_RUN: 1.25, BODYR: 1.5, DREACH: 0.95, BLOCK: 0.45, CTRL: 11.5, REST: 0.35, DLOSS: 0.55, POKE: 0.7, PSLOW: 3 }, (typeof process !== 'undefined' && process.env && process.env.KPX) ? JSON.parse(process.env.KPX) : {}); /*SWEEP*/
-  const { DLANE, FOOT, FOOT_RUN, BODYR, DREACH, BLOCK, CTRL, REST, DLOSS, POKE, PSLOW } = PPX;
+  /* DLANE how far a defender goes to cut a pass he can reach; FOOT, FOOT_RUN, BODYR a receiver's reach; DREACH a defender's leg (by his reading),
+     BLOCK his body; CTRL the pace he can still kill; REST, DLOSS, TWIST how a ball comes off him; POKE the share of his reach that is a sure
+     touch; PSLOW a ball that slow he takes even at full stretch; DCD how soon he can play it again; HEADR his jump; STRETCHQ how much worse a
+     receiver's touch is at full stretch */
+  const PPX = { DLANE: 6.5, FOOT: 1.0, FOOT_RUN: 1.25, BODYR: 1.5, DREACH: 0.8, BLOCK: 0.45, CTRL: 11, REST: 0.5, DLOSS: 0.7, POKE: 0.7, PSLOW: 6, DCD: 0.35, TWIST: 0.8, HEADR: 1.0, STRETCHQ: 0.45, DREAD: 0.25 };
+  const { DLANE, FOOT, FOOT_RUN, BODYR, DREACH, BLOCK, CTRL, REST, DLOSS, POKE, PSLOW, DCD, TWIST, HEADR, DREAD } = PPX;
   function height0(b) { return b.p[1]; }
   function defend(W, M, b, q, height, sp, left, dm, HS, early) {
     const now = W.ft || W.t;
@@ -733,7 +731,7 @@
       const d = W.D[j]; if (d.cd && now < d.cd) continue;
       const ex = q[0] - d.p[0], ez = q[1] - d.p[1], e = hyp(ex, ez); if (e >= dm) continue;
       const inter = (d.P && d.P.inter) || 0.78, k0 = 0.9 + 0.3 * clamp((inter - 0.66) / 0.24, 0, 1);
-      const rd = height < 0.5 ? DREACH * k0 : height < 0.95 ? 0.8 * DREACH * k0 : height < 1.5 ? 0.6 : height < 1.95 ? 0.5 : 0;
+      const rd = height < 0.5 ? DREACH * k0 : height < 0.95 ? 0.8 * DREACH * k0 : height < 1.5 ? 0.6 : height < 2.4 ? HEADR : 0; /* up to 2.4 m he jumps to head it */
       if (!rd || e > rd) continue;
       const body = e < BLOCK && height < 1.6 && left >= 0.04 && (b.v[0] * ex + b.v[2] * ez) < 0, react = (d.P && d.P.react) || 0.25;
       if (early && !body) continue;
@@ -741,14 +739,17 @@
       const rvx = b.v[0] - d.v[0], rvz = b.v[2] - d.v[1], rel = Math.sqrt(rvx * rvx + rvz * rvz + b.v[1] * b.v[1]);
       const hh = PH.hash((HS + j * 7919 + Math.round(now * 120) * 31) >>> 0), h2 = PH.hash((HS + j * 104729 + Math.round(now * 120) * 17 + 5) >>> 0);
       const hk = height < 0.5 ? 1 : height < 0.95 ? 0.8 : height < 1.5 ? 0.65 : 0.5, fr = e / rd;
+      /* at full stretch he gets a toe to it only sometimes: sure at POKE of his reach, never at the very end of it (hashed, so it replays) */
+      const rvx0 = b.v[0] - d.v[0], rvz0 = b.v[2] - d.v[1], rel0 = Math.sqrt(rvx0 * rvx0 + rvz0 * rvz0 + b.v[1] * b.v[1]);
+      if (!body && fr > POKE) { const h3 = PH.hash((HS + j * 15485863 + Math.round(now * 120) * 13 + 11) >>> 0); if (h3 > (1 - fr) / (1 - POKE) * clamp((25 - rel0) / 15, 0.2, 1)) continue; } /* and less often the faster it comes */
       const C = CTRL * (inter / 0.78) * hk * (1.15 - 0.45 * fr) * (0.8 + 0.4 * hh);
-      d.cd = now + 0.5;
+      d.cd = now + DCD;
       const how = fr > 0.75 ? 'stretch' : height > 1.5 ? 'head' : height > 0.95 ? 'chest' : height > 0.5 ? 'knee' : body ? 'block' : 'foot';
       if (rel < C && (fr < POKE || body || rel < PSLOW)) { W.end = 'lost'; W.held = false; W.h = -1; W.event = { kind: 'won', at: q.slice(), by: j, how, phys: 1 }; return true; }
       /* off him: reflect the part coming at his body, lose energy, a hashed sideways spin */
       const nx = e > 1e-6 ? ex / e : 0, nz = e > 1e-6 ? ez / e : 1, vn = b.v[0] * nx + b.v[2] * nz;
       let vx = b.v[0], vz = b.v[2]; if (vn < 0) { vx -= (1 + REST) * vn * nx; vz -= (1 + REST) * vn * nz; }
-      const hs = Math.sqrt(vx * vx + vz * vz), tw = (h2 - 0.5) * 0.5 * hs; vx = (vx + -nz * tw) * DLOSS; vz = (vz + nx * tw) * DLOSS;
+      const hs = Math.sqrt(vx * vx + vz * vz), tw = (h2 - 0.5) * TWIST * hs; vx = (vx + -nz * tw) * DLOSS; vz = (vz + nx * tw) * DLOSS;
       b.v[0] = vx; b.v[2] = vz; b.v[1] = Math.abs(b.v[1]) * 0.4 + (height < 0.5 ? h2 * 1.6 : 0);
       b.rest = false; b.roll = false; W._dfl = now; W._PP = null; W._defl = (W._defl || 0) + 1;
       W.log.push({ t: cm(W.t), kind: 'deflect', j, at: [cm(q[0]), cm(q[1])], how, e: cm(e), rel: cm(rel), left: cm(left), early: !!early, body: !!body, hgt: cm(height) });
@@ -1091,7 +1092,7 @@
   const RUNON = 6, STOPA = 7, TOUCHV = 3.5, RESD = 0.86, SETTLE = 3, SETTLE_T = 0.45;
   function gathered(W) { if (!(LY.F && LY.F.space) || W.h < 0) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD, pz = H.p[1] + H.h[1] * HOLD;
     return hyp(W.ball.p[0] - px, W.ball.p[2] - pz) < GATHERED || W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t) >= GATHER_T; }
-  function calm(W) { if (!ph('receive') || W.h < 0 || !W.held || PPX.NOCALM) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD, pz = H.p[1] + H.h[1] * HOLD, T = W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t);
+  function calm(W) { if (!ph('receive') || W.h < 0 || !W.held) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD, pz = H.p[1] + H.h[1] * HOLD, T = W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t);
     return (hyp(W.ball.p[0] - px, W.ball.p[2] - pz) < GATHERED && hyp(H.v[0], H.v[1]) < SETTLE) || T >= SETTLE_T; }
   function settled(W) { const P = W._pend; if (!P || W.end) return true; return P.carry ? !W.carry || W.t - P.tKick >= CARRY : (W.held && gathered(W) && calm(W)) || W.t - P.tKick >= FLIGHT; }
   function finish(W, M) {

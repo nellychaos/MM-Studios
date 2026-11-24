@@ -19,7 +19,7 @@
      check(M, res) returns 'pass', or a short reason when the move is over and the lesson is not done, or null to play on */
   const L = [
     { id: 'press', title: 'Play out under a press', teach: 'Pass through the first line instead of over it',
-      line: 'They press high. Pull back from the ball to aim, then Go. Find a man past their front line on the ground.', phase: 'buildout', seed: 2, diff: .35, demo: [{dx: 18.29, dz: 9.79, type: 'through'}, {dx: -21.76, dz: -21.8, type: 'ground'}, {dx: -2.61, dz: 30.81, type: 'ground'}],
+      line: 'They press high. Pull back from the ball to aim, then Go. Find a man past their front line on the ground.', phase: 'buildout', seed: 2, diff: .35, demo: [{dx: 16.83, dz: 9.01, type: 'through'}, {dx: -21.76, dz: -21.8, type: 'ground'}, {dx: -2.61, dz: 30.81, type: 'ground'}],
       check(M, res) { for (const p of passes(M, res)) { const S = G.stateAt(M, p.t1, res.ev), front = S.D.filter((d, j) => M.D[j].row === 2).map(d => d[1]); if (front.length && p.at[1] > Math.max(...front) + 1) return 'pass'; } return null; },
       done: 'Through the first line', hint: 'Play the man who has a lane past their forwards, not the one they are already on' },
     { id: 'switch', title: 'Invite pressure, then switch', teach: 'Draw the block to one side and play to the other',
@@ -27,11 +27,11 @@
       check(M, res) { for (const p of passes(M, res)) if (Math.abs(p.at[0] - p.from[0]) >= 24 && nearest(M, res, p.t1, p.at) >= 4) return 'pass'; return null; },
       done: 'Switched into space', hint: 'Wait for the press to come, then go long and wide to the far side. Lofted helps' },
     { id: 'thirdman', title: 'The third man run', teach: 'Play short to set it, then the set man finds the runner',
-      line: 'Play into the near man, then use his touch to find the runner going beyond.', phase: 'boxrun', seed: 4, diff: .35, demo: [{dx: -4.38, dz: -9.2, type: 'ground'}, {dx: -21.88, dz: 9.72, type: 'through'}],
+      line: 'Play into the near man, then use his touch to find the runner going beyond.', phase: 'boxrun', seed: 4, diff: .35, demo: [{dx: -4.38, dz: -9.2, type: 'ground'}, {dx: -22.07, dz: 10.69, type: 'through'}],
       check(M, res) { const P = passes(M, res); for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k]; if (b.by === a.to && b.to !== a.by && hyp(a.at[0] - a.from[0], a.at[1] - a.from[1]) < 20 && b.at[1] > b.from[1] + 6 && b.speed > 2.5) return 'pass'; } return null; },
       done: 'Third man found', hint: 'The first pass is short and safe. The second goes forward to a man already running' },
     { id: 'draw', title: 'Draw a man, then release', teach: 'Carry at a defender until he commits, then pass to the man he left',
-      line: 'Three against two. Carry at a defender with Carry until he comes to you, then slip the free man in.', phase: 'counter', seed: 11, diff: .35, demo: [{dx: 0, dz: 8, type: 'carry'}, {dx: -18.07, dz: 5.38, type: 'through'}],
+      line: 'Three against two. Carry at a defender with Carry until he comes to you, then slip the free man in.', phase: 'counter', seed: 11, diff: .35, demo: [{dx: 0, dz: 8, type: 'carry'}, {dx: -19.88, dz: 5.92, type: 'through'}],
       check(M, res) { const P = passes(M, res), C = res.ev.filter(e => e.kind === 'carry');
         for (const p of P) { if (!C.some(c => c.i === p.by && c.t1 <= p.t + 1e-6)) continue; if (p.at[1] > p.from[1] + 3 && nearest(M, res, p.t, p.from) < 6) return 'pass'; } return null; },
       done: 'He committed, you released', hint: 'Carry first so a defender has to come. Pass as he arrives, not before' },
@@ -40,11 +40,11 @@
       check(M, res) { for (const p of passes(M, res)) { const Lz = lineAt(M, res, p.t); if (p.from[1] < Lz && p.at[1] > Lz + 1.5 && p.at[1] - p.from[1] > 8) return 'pass'; } return null; },
       done: 'In behind', hint: 'Aim at the space, not the man. Through weights it for him to run onto' },
     { id: 'cross', title: 'A cross from the wing', teach: 'Deliver from wide into the box for a runner',
-      line: 'You are wide. Cross it into the box for a man arriving. Lofted or Driven.', phase: 'winger', seed: 1, diff: .35, demo: [{dx: -23.62, dz: 19.64, type: 'lofted'}],
+      line: 'You are wide. Cross it into the box for a man arriving. Lofted or Driven.', phase: 'winger', seed: 1, diff: .35, demo: [{dx: -21.73, dz: 18.07, type: 'lofted'}],
       check(M, res) { for (const p of passes(M, res)) if (Math.abs(p.from[0]) > 16 && inBox(p.at) && Math.abs(p.at[0]) < 12 && p.high) return 'pass'; return null; },
       done: 'Found him in the box', hint: 'Aim between the keeper and the back line, where a mate is running' },
     { id: 'shot', title: 'Shoot or work it', teach: 'Shoot from a good spot, not from range',
-      line: 'Do not snatch at it from range. Work a clear look inside the box, then hit the target.', phase: 'boxrun', seed: 9, diff: .35, demo: [{dx: -19.78, dz: 15.53, type: 'through'}, {dx: 1.1, dz: 16.72, type: 'shot'}],
+      line: 'Do not snatch at it from range. Work a clear look inside the box, then hit the target.', phase: 'boxrun', seed: 9, diff: .35, demo: [{dx: -15.79, dz: 14.75, type: 'ground'}, {dx: -2, dz: 16.72, type: 'shot'}],
       check(M, res) { const d = res.dec[res.dec.length - 1]; if (!d || !['goal', 'saved', 'wide', 'over'].includes(d.out)) return null; const B = d.from, far = hyp(B[0], B[1]);
         if (far > 18) return 'Too far out. Work it closer first'; return d.out === 'goal' || d.out === 'saved' ? 'pass' : 'Off target. Pick a corner'; },
       done: 'A shot from a good spot', hint: 'Shot type, aim low and across the keeper' }
