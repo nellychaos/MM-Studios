@@ -14,6 +14,12 @@
   const envOf = M => (M && M.wet ? PH.SURF.wet : PH.SURF.dry);
 
   function on() { return !!(LY.F && LY.F.move); }
+  /* layer 'phys': live play resolves through bodies and the ball, not radius tests and coins. Four parts, each its own switch for the
+     Node tools (PHX), all on with the layer: contact (opponents cannot pass through each other), receive (the receiver keeps his run and
+     cushions the ball, no pull to the feet), runs (the receiver attacks the ball, the passer moves on), defend (a defender on the path
+     with the ball in reach and time to react controls it or deflects it, by the ball's speed against his). Off: the model as before */
+  const PHX = { contact: true, receive: true, runs: true, defend: true };
+  function ph(k) { return !!(LY.F && LY.F.phys && PHX[k]); }
 
   function agentFrom(x, z, prof, look) {
     const A = PH.agent(x, z, prof || PH.AVG, { h: look || [0, 1] });
@@ -156,6 +162,20 @@
     return null;
   }
 
+  /* layer 'phys' runs: where the receiver meets the ball. The earliest spot on its path he can reach first, but not more than MEETBACK short
+     of where it was aimed (he steps to it and onto its line, he does not run back to the passer); if he cannot make any of those, the earliest he can */
+  const MEETBACK = 3.5, MARK = { r: 20, take: 9, gap: 1.3, ball: 0.7 };
+  function meetOf(A, PP, env, tNow, land) {
+    if (!PP) return null; const t0 = PP.t0 || 0; let first = null;
+    for (const q of PP) {
+      if (q[1] > 1.9) continue;
+      const ta = PH.reachTime(A.P, A.p, A.v, [q[0], q[2]], 0.6, env, 6);
+      if (ta > q[3] - ((tNow || 0) - t0)) continue;
+      const hit = [q[0], q[2], q[3], q[1], q[4]]; if (!first) first = hit;
+      if (!land || hyp(q[0] - land[0], q[2] - land[1]) <= MEETBACK) return hit;
+    }
+    return first;
+  }
   function place(x, z) { return [clamp(x, -32.5, 32.5), clamp(z, -104, -2)]; }
 
   function lineZ(W, M) {
@@ -201,13 +221,21 @@
           const left = hyp(W.carry[0] - a.p[0], W.carry[1] - a.p[1]);
           /* look at the carry target, not the loose ball at his feet, or he turns and plants */
           setTgt(a, W.carry, 'sprint', W.carry, left < 2.2, true);
-        } else { a.goal = null; a.pend = null; a.pendT = 0; a._tgt = null; a.v = [0, 0]; a.sp = 0; a.look = [B[0], B[1] + 8]; }
+        } else if (ph('receive') && a._stop && hyp(a.v[0], a.v[1]) > 0.5) { /* he runs his arrival speed off over a few strides */
+          if (!a._tgt || hyp(a._tgt[0] - a._stop[0], a._tgt[1] - a._stop[1]) > 0.05) { a._tgt = null; setTgt(a, place(a._stop[0], a._stop[1]), Math.max(1, hyp(a.v[0], a.v[1])), [B[0], B[1] + 8], true, true); }
+        } else { a._stop = null; a.goal = null; a.pend = null; a.pendT = 0; a._tgt = null; a.v = [0, 0]; a.sp = 0; a.look = [B[0], B[1] + 8]; }
         return;
       }
       const role = a.role, sd = sideOf(M, i), p = a.p;
       const fx = M.A[i] ? M.A[i].x : p[0];
       /* once the ball is played, the called man and the chaser go to it; a leftover scripted run does not hold them back */
       if (!W.held && (i === W._chase || i === W.called)) {
+        /* layer 'phys' runs: a ball played to feet (or any pass that is not a through ball) is met, not waited for: he goes to the
+           earliest spot on its path he can reach before it, at pace, and takes it there */
+        if (ph('runs') && i === W.called && W._PP && W._aimType !== 'through' && !W._deepThrough && hyp(W.ball.v[0], W.ball.v[2]) >= 5) {
+          const hit = meetOf(a, W._PP, envOf(M), W.ft || 0, W._land || W._aimLand);
+          if (hit && Math.abs(hit[0]) < 32.5 && hit[1] > -104 && hit[1] < -2) { setTgt(a, place(hit[0], hit[1]), 'sprint', [W.ball.p[0], W.ball.p[2]], true, true); return; }
+        }
         if (i === W.called && W._land) {
           const q = ballXZ(W);
           const toL = [W._land[0] - q[0], W._land[1] - q[1]], dL = hyp(toL[0], toL[1]);
@@ -230,6 +258,7 @@
           const arriveAt = !W._deepThrough || landInBox;
           const atLand = hyp(a.p[0] - W._land[0], a.p[1] - W._land[1]) < 1.8;
           if (atLand && W._lockLand && !away && !dying && !W._deepThrough) {
+            if (ph('runs')) { setTgt(a, place(W._land[0], W._land[1]), 'run', q, true); return; } /* he arrives on his spot, no stop dead */
             a.goal = null; a.pend = null; a.pendT = 0; a._tgt = W._land.slice();
             a.v = [0, 0]; a.sp = 0; a.look = W._land; return;
           }
@@ -242,6 +271,12 @@
         const hit = W._PP ? interceptOf(a, W._PP, envOf(M), 0.7, 6, W.ft || 0) : null;
         if (hit) { setTgt(a, place(hit[0], hit[1]), 'sprint', hit, false, true); return; }
         const q = ballXZ(W); setTgt(a, place(q[0], q[1]), 'sprint', q, false, true); return;
+      }
+      /* layer 'phys' runs: the passer moves on after a pass (a give and go), forward and away from his nearest man, while the ball travels */
+      if (ph('runs') && !W.held && !W.carry && i === W.kicker && W.kickFrom && a.role !== 'GK' && W.event && W.event.kind === 'flight' && !(W.event.strike && W.event.strike.target && W.event.strike.target[1] > 0)) {
+        let nd = 1e9, sx = 0; for (const d of W.D) { const e = hyp(d.p[0] - a.p[0], d.p[1] - a.p[1]); if (e < nd) { nd = e; sx = a.p[0] - d.p[0]; } }
+        const tx = W.kickFrom[0] + (sx >= 0 ? 3 : -3), tz = Math.min(L - 1, W.kickFrom[1] + 7);
+        setTgt(a, place(tx, tz), 'run', look, true); return;
       }
       /* authored runs and calls stay targets: the man still has to get there, a re-plan only changes the point */
       const run = M.A[i] && M.A[i].run;
@@ -304,8 +339,20 @@
       }
       return { tx, tz, tier, row: d.row, press: j === pj, engage };
     });
+    /* layer 'phys' defend: men near the ball are marked, goal side and a little ball side, so a pass into them is contested at the
+       receive and their first touch is under a man. The nearest free defender (not the presser, not one recovering) takes the nearest
+       attacker inside MARK.r of the ball, if he is within MARK.take of him */
+    if (ph('defend') && !PPX.NOMARK) { const used = {}; if (pj >= 0) used[pj] = 1;
+      const att = []; W.A.forEach((a, i) => { if (i === W.h || a.role === 'GK') return; const e = hyp(a.p[0] - B[0], a.p[1] - B[1]); if (e < MARK.r) att.push([e, i]); });
+      att.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+      for (const [, i] of att) { const a = W.A[i]; let bj = -1, bd = MARK.take;
+        W.D.forEach((d, j) => { if (used[j] || d.recover) return; const e = hyp(d.p[0] - a.p[0], d.p[1] - a.p[1]); if (e < bd) { bd = e; bj = j; } });
+        if (bj < 0) continue; used[bj] = 1;
+        let gx = -a.p[0], gz = -a.p[1], gl = hyp(gx, gz) || 1; gx /= gl; gz /= gl; let bx = B[0] - a.p[0], bz = B[1] - a.p[1], bl = hyp(bx, bz) || 1; bx /= bl; bz /= bl;
+        let ux = gx + bx * MARK.ball, uz = gz + bz * MARK.ball, ul = hyp(ux, uz) || 1; ux /= ul; uz /= ul;
+        want[bj].tx = a.p[0] + ux * MARK.gap; want[bj].tz = a.p[1] + uz * MARK.gap; want[bj].tier = 'run'; want[bj].mark = i; } }
     /* gap fill: pull or push the back row, still only as targets */
-    const bi = want.map((w, j) => w.row === 0 && !W.D[j].recover && !w.press ? j : -1).filter(j => j >= 0).sort((ia, ib) => want[ia].tx - want[ib].tx);
+    const bi = want.map((w, j) => w.row === 0 && !W.D[j].recover && !w.press && w.mark == null ? j : -1).filter(j => j >= 0).sort((ia, ib) => want[ia].tx - want[ib].tx);
     for (let k = 1; k < bi.length; k++) {
       const ia = bi[k - 1], ib = bi[k], g = want[ib].tx - want[ia].tx;
       if (g > 11) { const pull = Math.min((g - 11) * .48, 3.0); want[ia].tx += pull / 2; want[ib].tx -= pull / 2; }
@@ -317,7 +364,7 @@
         if (hit) {
           const ox = (d.ox != null ? d.ox : (M.D[j] && M.D[j].ox) || d.p[0]), oz0 = d.p[1];
           const lx = hit[0] - ox, lz = hit[1] - oz0, ll = hyp(lx, lz);
-          if (ll <= 8.5) { setTgt(d, place(hit[0], hit[1]), 'run', look, false, true); return; }
+          if (ll <= (ph('defend') ? DLANE : 8.5)) { setTgt(d, place(hit[0], hit[1]), 'run', look, false, true); return; } /* layer 'phys': a man goes further to cut a lane he can reach */
         }
       }
       const wq = place(want[j].tx, want[j].tz), eng = want[j].engage && (!d._tgt || hyp(wq[0] - d._tgt[0], wq[1] - d._tgt[1]) > .3);
@@ -345,6 +392,8 @@
       const d = hyp(a.p[0] - ahead[0], a.p[1] - ahead[1]);
       const t = d / Math.max(3, (a.P && a.P.vmax) || 8);
       if (t < bt) { bt = t; bi = i; } });
+    /* layer 'phys' runs: the chaser is kept unless another man is clearly (0.25 s) quicker, so the run does not flip between two men */
+    if (ph('runs') && W._chase >= 0 && W._chase !== bi && W.A[W._chase]) { const a = W.A[W._chase], t0 = hyp(a.p[0] - ahead[0], a.p[1] - ahead[1]) / Math.max(3, (a.P && a.P.vmax) || 8); if (t0 < bt + 0.25) bi = W._chase; }
     W._chase = bi;
   }
 
@@ -377,6 +426,22 @@
         A diving keeper is not moved. The called man and the chaser give way less (0.3), so a run onto the ball keeps its line.
      Fixed order, only + - * / and sqrt, so the record replays to the bit as before. */
   const SEP = { r: 1.6, w: 6, max: 4 }, GAP = 0.9, GAP_OPP = 0.6, GAP_BALL = 0.55;
+  /* layer 'phys' contact: opponents keep XGAP (the carrier XGAP_BALL, so a tackle still lands), and a pushed pair loses its closing speed
+     (an inelastic contact, so a runner is stopped by a body instead of sliding through it). Bodies running at pace steer round an opponent
+     in their path, after Yuka's ObstacleAvoidanceBehavior (MIT, (c) Mugen87, github.com/Mugen87/yuka): a detection box ahead as long as
+     AV.box plus AV.k times his speed, the nearest opponent in it pushes him sideways, harder the closer it is. A man whose target is on
+     that opponent (a presser, a tackler) does not avoid him. */
+  const XGAP = 0.75, XGAP_BALL = 0.6, AV = { box: 1.2, k: 0.35, w: 0.85, f: 7, min: 2 };
+  function avoid(B) {
+    for (let i = 0; i < B.length; i++) { const P = B[i]; if (!P.w || P.c) continue; const a = P.a, sp = Math.sqrt(a.v[0] * a.v[0] + a.v[1] * a.v[1]); if (sp < AV.min) continue;
+      const hx = a.v[0] / sp, hz = a.v[1] / sp, L = AV.box + AV.k * sp; let best = null, bx = 1e9, by = 0;
+      for (let j = 0; j < B.length; j++) { const Q = B[j]; if (Q.s === P.s) continue; const dx = Q.a.p[0] - a.p[0], dz = Q.a.p[1] - a.p[1];
+        const ax = dx * hx + dz * hz; if (ax <= 0 || ax > L) continue; const ay = -dx * hz + dz * hx; if (ay > AV.w || ay < -AV.w) continue;
+        if (a.goal) { const gx = a.goal[0] - Q.a.p[0], gz = a.goal[1] - Q.a.p[1]; if (gx * gx + gz * gz < 2.6) continue; }
+        if (ax < bx) { bx = ax; by = ay; best = Q; } }
+      if (!best) continue;
+      const sg = by > 0 ? -1 : by < 0 ? 1 : ((i & 1) ? 1 : -1), mag = AV.f * (1 + (L - bx) / L) * (AV.w - (by > 0 ? by : -by)) / AV.w;
+      a.v[0] += -hz * sg * mag * DT * P.w; a.v[1] += hx * sg * mag * DT * P.w; } }
   function space(W) {
     const B = [], ball = W.h >= 0 && (W.held || W.carry) ? W.h : -1;
     W.A.forEach((a, i) => B.push({ a, s: 0, w: i === ball ? 0 : (i === W.called || i === W._chase) ? 0.3 : 1, c: i === ball }));
@@ -390,12 +455,15 @@
       if (!fx && !fz) continue; fx *= SEP.w; fz *= SEP.w; const f = Math.sqrt(fx * fx + fz * fz);
       if (f > SEP.max) { fx = fx / f * SEP.max; fz = fz / f * SEP.max; }
       P.a.v[0] += fx * P.w * DT; P.a.v[1] += fz * P.w * DT; }
+    const PC = ph('contact'); if (PC) avoid(B);
     for (let it = 0; it < 2; it++) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const P = B[i], Q = B[j], ws = P.w + Q.w; if (!ws) continue;
-      const min = P.s === Q.s ? GAP : (P.c || Q.c) ? GAP_BALL : GAP_OPP;
+      const min = P.s === Q.s ? GAP : (P.c || Q.c) ? (PC ? XGAP_BALL : GAP_BALL) : (PC ? XGAP : GAP_OPP);
       let dx = Q.a.p[0] - P.a.p[0], dz = Q.a.p[1] - P.a.p[1], d = Math.sqrt(dx * dx + dz * dz); if (d >= min) continue;
       if (d < 1e-6) { dx = (i & 1) ? 1 : -1; dz = 0; d = 1; } /* stacked exactly: split across the pitch, decided by index, not chance */
       const k = (min - d) / ws, ux = dx / d, uz = dz / d;
-      P.a.p[0] -= ux * k * P.w; P.a.p[1] -= uz * k * P.w; Q.a.p[0] += ux * k * Q.w; Q.a.p[1] += uz * k * Q.w; }
+      P.a.p[0] -= ux * k * P.w; P.a.p[1] -= uz * k * P.w; Q.a.p[0] += ux * k * Q.w; Q.a.p[1] += uz * k * Q.w;
+      if (PC && it === 0) { const rv = (Q.a.v[0] - P.a.v[0]) * ux + (Q.a.v[1] - P.a.v[1]) * uz;
+        if (rv < 0) { const r = rv / ws; P.a.v[0] += ux * r * P.w; P.a.v[1] += uz * r * P.w; Q.a.v[0] -= ux * r * Q.w; Q.a.v[1] -= uz * r * Q.w; } } }
   }
 
   function stepBall(W, M) {
@@ -405,13 +473,21 @@
       const px = H.p[0] + hx * HOLD, pz = H.p[1] + hz * HOLD;
       const k = 0.45;
       if (W._heldH !== W.h) { W._heldH = W.h; W._heldAt = W.t; }
-      if (LY.F && LY.F.space) { /* he takes the ball in: it rolls to his feet at his own pace plus GATHER m/s, never in one jump from the edge of his reach */
+      if (ph('receive')) { /* the ball goes where he goes; the first touch's leftover pace runs it on a little; he brings it to his feet at
+           touch speed on the side it is on, turning it round to the front only as fast as TOUCHV allows, never dragged round him */
+        const r = W._res || [0, 0]; W.ball.p[0] += (H.v[0] + r[0]) * DT; W.ball.p[2] += (H.v[1] + r[1]) * DT; W._res = [r[0] * RESD, r[1] * RESD];
+        let ux = W.ball.p[0] - H.p[0], uz = W.ball.p[2] - H.p[1], ul = hyp(ux, uz);
+        if (ul > 1e-6) { ux = ux / ul + hx * 0.35; uz = uz / ul + hz * 0.35; ul = hyp(ux, uz) || 1; ux /= ul; uz /= ul; } else { ux = hx; uz = hz; }
+        const qx = H.p[0] + ux * HOLD, qz = H.p[1] + uz * HOLD;
+        const ex = qx - W.ball.p[0], ez = qz - W.ball.p[2], e = hyp(ex, ez), mv = Math.min(e * k, TOUCHV * DT), f = e > 1e-9 ? mv / e : 0;
+        W.ball.p[0] += ex * f; W.ball.p[2] += ez * f; }
+      else if (LY.F && LY.F.space) { /* he takes the ball in: it rolls to his feet at his own pace plus GATHER m/s, never in one jump from the edge of his reach */
         const ex = px - W.ball.p[0], ez = pz - W.ball.p[2], e = hyp(ex, ez), mv = Math.min(e * k, (sp + GATHER) * DT), f = e > 1e-9 ? mv / e : 0;
         W.ball.p[0] += ex * f; W.ball.p[2] += ez * f; }
       else { W.ball.p[0] += (px - W.ball.p[0]) * k; W.ball.p[2] += (pz - W.ball.p[2]) * k; }
       W.ball.p[1] = SIM.R;
-      W.ball.v[0] = H.v[0]; W.ball.v[1] = 0; W.ball.v[2] = H.v[1];
-      W.ball.rest = sp < .2;
+      W.ball.v[0] = H.v[0] + (W._res && ph('receive') ? W._res[0] : 0); W.ball.v[1] = 0; W.ball.v[2] = H.v[1] + (W._res && ph('receive') ? W._res[1] : 0);
+      W.ball.rest = sp < .2 && !(W._res && ph('receive') && hyp(W._res[0], W._res[1]) > .2);
       W.K._locked = false;
       return;
     }
@@ -491,6 +567,11 @@
     if (W.end || W.held) return;
     const b = W.ball, q = [b.p[0], b.p[2]], height = b.p[1], sp = Math.sqrt(b.v[0] * b.v[0] + b.v[1] * b.v[1] + b.v[2] * b.v[2]);
     const left = W.kickT != null ? (W.ft != null ? W.ft : Math.max(0, W.t - W.kickT)) : 9;
+    if (left < 0.55 && ph('defend') && height0(b) < 1.6 && !(W.event && W.event.strike && W.event.strike.target && W.event.strike.target[1] > 0)) {
+      /* layer 'phys': a man standing in the lane blocks the pass at once, even before anyone else may touch it */
+      let dm = 1e9; for (let i = 0; i < W.A.length; i++) { const m = W.A[i]; if (i === W.kicker || m.role === 'GK') continue; const e = hyp(b.p[0] - m.p[0], b.p[2] - m.p[1]); if (e < dm) dm = e; }
+      if (defend(W, M, b, [b.p[0], b.p[2]], b.p[1], 0, left, dm, W._HS || 1, true)) return;
+    }
     if (left < 0.55) return;
     if (W.kickFrom && hyp(q[0] - W.kickFrom[0], q[1] - W.kickFrom[1]) < 1.2 && left < 0.55) return;
     const HS = W._HS || 1, toFeet = !!W._toFeet, travelled = W._travel || 0, env = envOf(M);
@@ -499,16 +580,22 @@
 
     /* teammates: v1 first-touch quality on emergent arrival (2.1 m reach, the same as fly() with a body) */
     if (height > 2.4) return;
+    const PD = ph('defend') && !pshot, PRc = ph('receive');
+    if (PD) { /* a defender nearer the ball than any mate, with the ball in reach, plays it first */
+      let dm = 1e9; for (let i = 0; i < W.A.length; i++) { const m = W.A[i]; if (i === W.kicker || m.role === 'GK') continue; const e = hyp(q[0] - m.p[0], q[1] - m.p[1]); if (e < dm) dm = e; }
+      if (defend(W, M, b, q, height, sp, left, dm, HS)) return;
+    }
     for (let i = 0; i < W.A.length; i++) {
       const m = W.A[i]; if (i === W.kicker && left < 0.55) continue; if (m.role === 'GK' && !(i === W.called && GKZ(q[1]))) continue;
       const ex = q[0] - m.p[0], ez = q[1] - m.p[1], e2 = ex * ex + ez * ez;
       const runner = i === W.called || i === W._chase;
       const scripted = !!W._aimType || (W._passLen || 0) < 15;
-      const reach = (runner && scripted) ? 3.0 : 2.1;
+      /* layer 'phys' receive: he takes it with a foot (FOOT, a runner meeting it a little more), a thigh or chest (BODYR), not from 3 m */
+      const reach = PRc ? (height < 0.5 ? (runner ? FOOT_RUN : FOOT) : height < 1.9 ? BODYR : 2.1) : (runner && scripted) ? 3.0 : 2.1;
       const gReach = (runner && scripted) ? 3.0 : 1.2;
       if (e2 > reach * reach) continue;
 
-      if (!W._toFeet && height < 1.1 && e2 > gReach * gReach) continue;
+      if (!PRc && !W._toFeet && height < 1.1 && e2 > gReach * gReach) continue;
       /* a through is for the called runner, taken in the space, not cut out early by a mate */
       if (W._aimType === 'through' && i !== W.called) continue;
       if (i === W.called && W._land && (W._passLen || 0) > 8) {
@@ -582,6 +669,7 @@
       const d = W.D[j]; if (d.cd && (W.ft || W.t) < d.cd) continue;
       const ex = q[0] - d.p[0], ez = q[1] - d.p[1], e = hyp(ex, ez);
       const dr = (d.P && d.P.inter) || SIM.DEF.reach;
+      if (PD) continue; /* layer 'phys': the defenders played the ball above, by reach, reaction and pace */
       if (pshot) {
         const block = (b.v[2] > 6 && q[1] < 0 && Math.abs(q[0] - b.v[0] * q[1] / (b.v[2] || 1)) < 7 && height < 1.3) ? SIM.DEF.block * ((W.ft || 0) < 0.6 ? 1 : 0) : 0;
         if (e < (dr + block) && height < SIM.DEF.head) { W.end = 'lost'; W.held = false; W.h = -1; W.event = { kind: 'won', at: q.slice(), by: j, how: 'block' }; return; }
@@ -631,10 +719,49 @@
     if (b.rest && (W.ft || W.t) - (W.kickT || 0) > 2.4) { W.end = 'stopped'; W.event = { kind: 'stopped', at: q.slice() }; }
   }
 
+  /* layer 'phys' defend: a defender plays a ball that comes within his reach (foot, knee, chest, head by its height, longer for a good
+     reader, shorter at full stretch), once he has had his reaction time since the strike; a ball that hits his body (BLOCK) counts at once.
+     He controls it if it comes at him slower than his control pace (CTRL, by his reading, height and stretch, a little hashed variance),
+     otherwise it comes off him: reflected off his body with energy lost and a hashed spin sideways, a loose ball for whoever is first.
+     Only + - * / and sqrt, the hash for the variance, so the record replays exactly. */
+  const PPX = Object.assign({ DLANE: 11, FOOT: 1.0, FOOT_RUN: 1.25, BODYR: 1.5, DREACH: 0.95, BLOCK: 0.45, CTRL: 11.5, REST: 0.35, DLOSS: 0.55, POKE: 0.7, PSLOW: 3 }, (typeof process !== 'undefined' && process.env && process.env.KPX) ? JSON.parse(process.env.KPX) : {}); /*SWEEP*/
+  const { DLANE, FOOT, FOOT_RUN, BODYR, DREACH, BLOCK, CTRL, REST, DLOSS, POKE, PSLOW } = PPX;
+  function height0(b) { return b.p[1]; }
+  function defend(W, M, b, q, height, sp, left, dm, HS, early) {
+    const now = W.ft || W.t;
+    for (let j = 0; j < W.D.length; j++) {
+      const d = W.D[j]; if (d.cd && now < d.cd) continue;
+      const ex = q[0] - d.p[0], ez = q[1] - d.p[1], e = hyp(ex, ez); if (e >= dm) continue;
+      const inter = (d.P && d.P.inter) || 0.78, k0 = 0.9 + 0.3 * clamp((inter - 0.66) / 0.24, 0, 1);
+      const rd = height < 0.5 ? DREACH * k0 : height < 0.95 ? 0.8 * DREACH * k0 : height < 1.5 ? 0.6 : height < 1.95 ? 0.5 : 0;
+      if (!rd || e > rd) continue;
+      const body = e < BLOCK && height < 1.6 && left >= 0.04 && (b.v[0] * ex + b.v[2] * ez) < 0, react = (d.P && d.P.react) || 0.25;
+      if (early && !body) continue;
+      if (!body && left < react) continue;
+      const rvx = b.v[0] - d.v[0], rvz = b.v[2] - d.v[1], rel = Math.sqrt(rvx * rvx + rvz * rvz + b.v[1] * b.v[1]);
+      const hh = PH.hash((HS + j * 7919 + Math.round(now * 120) * 31) >>> 0), h2 = PH.hash((HS + j * 104729 + Math.round(now * 120) * 17 + 5) >>> 0);
+      const hk = height < 0.5 ? 1 : height < 0.95 ? 0.8 : height < 1.5 ? 0.65 : 0.5, fr = e / rd;
+      const C = CTRL * (inter / 0.78) * hk * (1.15 - 0.45 * fr) * (0.8 + 0.4 * hh);
+      d.cd = now + 0.5;
+      const how = fr > 0.75 ? 'stretch' : height > 1.5 ? 'head' : height > 0.95 ? 'chest' : height > 0.5 ? 'knee' : body ? 'block' : 'foot';
+      if (rel < C && (fr < POKE || body || rel < PSLOW)) { W.end = 'lost'; W.held = false; W.h = -1; W.event = { kind: 'won', at: q.slice(), by: j, how, phys: 1 }; return true; }
+      /* off him: reflect the part coming at his body, lose energy, a hashed sideways spin */
+      const nx = e > 1e-6 ? ex / e : 0, nz = e > 1e-6 ? ez / e : 1, vn = b.v[0] * nx + b.v[2] * nz;
+      let vx = b.v[0], vz = b.v[2]; if (vn < 0) { vx -= (1 + REST) * vn * nx; vz -= (1 + REST) * vn * nz; }
+      const hs = Math.sqrt(vx * vx + vz * vz), tw = (h2 - 0.5) * 0.5 * hs; vx = (vx + -nz * tw) * DLOSS; vz = (vz + nx * tw) * DLOSS;
+      b.v[0] = vx; b.v[2] = vz; b.v[1] = Math.abs(b.v[1]) * 0.4 + (height < 0.5 ? h2 * 1.6 : 0);
+      b.rest = false; b.roll = false; W._dfl = now; W._PP = null; W._defl = (W._defl || 0) + 1;
+      W.log.push({ t: cm(W.t), kind: 'deflect', j, at: [cm(q[0]), cm(q[1])], how, e: cm(e), rel: cm(rel), left: cm(left), early: !!early, body: !!body, hgt: cm(height) });
+      return true;
+    }
+    return false;
+  }
+
   function lastFlight(W) { for (let k = W.log.length - 1; k >= 0; k--) if (W.log[k].kind === 'flight') return W.log[k]; return null; }
 
   function takePass(W, M, i, q, sp, tq, msp) {
     const a = W.A[i];
+    const PR = ph('receive'), av0 = a.v.slice();
     a.v = [0, 0]; a.sp = 0;
     W.held = true; W.h = i; W.carry = null;
     const kind = W._heavy ? 'loose' : 'pass';
@@ -642,10 +769,16 @@
     const fl = lastFlight(W);
     if (fl) { fl.t1 = cm(W.t); fl.recv = i; fl.to = [cm(q[0]), cm(q[1])]; fl.hs = fl.hs || (W.event && W.event.surf); }
     const keep = clamp(sp * 0.45, 0, 5);
-    if (sp > 0.4) { const ux = W.ball.v[0] / (sp || 1), uz = W.ball.v[2] / (sp || 1); a.v[0] = a.v[0] * 0.4 + ux * keep; a.v[1] = a.v[1] * 0.4 + uz * keep; }
+    if (PR) { /* he keeps his own run (a touch takes the pace off the ball, not off the man), up to RUNON; the ball keeps a little of its pace
+                 relative to him, more on a poor touch, and he settles it from there at touch speed (stepBall), no pull from the edge of his reach */
+      const ms = hyp(av0[0], av0[1]), kk = ms > RUNON ? RUNON / ms : 1; a.v = [av0[0] * kk, av0[1] * kk];
+      const ux = W.ball.v[0] / (sp || 1), uz = W.ball.v[2] / (sp || 1), res = clamp(sp * (0.05 + 0.08 * clamp(tq || 0, 0, 1)), 0, 2.2);
+      W._res = sp > 0.4 ? [ux * res, uz * res] : [0, 0];
+      const rs = hyp(a.v[0], a.v[1]); a._stop = rs > 0.6 ? [a.p[0] + a.v[0] * rs / (2 * STOPA), a.p[1] + a.v[1] * rs / (2 * STOPA)] : null;
+    } else if (sp > 0.4) { const ux = W.ball.v[0] / (sp || 1), uz = W.ball.v[2] / (sp || 1); a.v[0] = a.v[0] * 0.4 + ux * keep; a.v[1] = a.v[1] * 0.4 + uz * keep; }
     const run = hyp(a.v[0], a.v[1]);
     W.log.push({ t: cm(W.t), kind: 'hold', i, at: [cm(q[0]), cm(q[1])], v: [cm(a.v[0]), cm(a.v[1])], touch: cm(tq || 0), run: cm(Math.max(run, msp || 0)) });
-    W.ball.v[0] = a.v[0]; W.ball.v[1] = 0; W.ball.v[2] = a.v[1]; W.ball.rest = run < 0.3;
+    W.ball.v[0] = a.v[0] + (PR && W._res ? W._res[0] : 0); W.ball.v[1] = 0; W.ball.v[2] = a.v[1] + (PR && W._res ? W._res[1] : 0); W.ball.rest = run < 0.3 && !PR;
     W.grace = W.t + 2.8; W.KS = null; W.K._locked = false;
   }
 
@@ -740,8 +873,12 @@
       dribbleTouch(W, M); return { kind: 'carry' };
     }
     const feet = feetOf(W, from, L);
-    const S = SIM.strike([from[0], from[1]], L, M.wind || [0, 0], !!M.wet, feet.short);
-    if (S) applyStrikeError(S, W, M, from, AL && AL.type);
+    /* layer 'phys': the ball is struck in front of him, HOLD along the line of the ball (where his foot meets it), not from the middle of his
+       body; on the line itself, so the aim is the same, and the ball, already at his feet, does not jump back into him at the strike */
+    let sf = from;
+    if (ph('receive') && pts) { const ux = pts[0] - from[0], uz = pts[1] - from[1], ul = hyp(ux, uz); if (ul > 1) sf = [from[0] + ux / ul * HOLD, from[1] + uz / ul * HOLD]; }
+    const S = SIM.strike([sf[0], sf[1]], L, M.wind || [0, 0], !!M.wet, feet.short);
+    if (S) applyStrikeError(S, W, M, sf, AL && AL.type);
     if (!S) {
       if (pts && chord <= 14 && pts[1] <= -0.5) {
         W.carry = [pts[0], pts[1]]; W.held = true; W.event = { kind: 'carry' }; W._beat = {}; W.carryT = W.t;
@@ -751,8 +888,8 @@
       return null;
     }
     /* a pass or shot is the strike's initial velocity, then the same KickSim step as every other ball */
-    W.ball = SIM.launch([from[0], from[1]], S.yaw, S.el, S.v, S.side, S.top, !!M.wet);
-    W.held = false; W.carry = null; W.kickT = W.t; W.kicker = W.h; W.kickFrom = from.slice();
+    W.ball = SIM.launch([sf[0], sf[1]], S.yaw, S.el, S.v, S.side, S.top, !!M.wet);
+    W.held = false; W.carry = null; W.kickT = W.t; W.kicker = W.h; W.kickFrom = sf.slice();
     W.ft = 0; W._HS = hashStrike(S, from); W._travel = 0; W._maxY = SIM.R; W._heavy = false; W._dfl = null;
     W.KS = { dive: 0, t0: 0, vx: 0, sv: 0, pvx: null, x0: W.K.p[0] }; W.K._locked = false;
     const land = (L.pts && L.pts.length) ? L.pts[L.pts.length - 1] : (S.target || null);
@@ -861,6 +998,7 @@
   function tickWrap(W, M, opt) {
     tick(W, M, opt);
     if (W.carry) maybeRetouch(W, M);
+    if (API.probe) API.probe(W, M); /* a measuring hook for Node tools; it reads, never writes */
     return W;
   }
 
@@ -948,9 +1086,14 @@
   /* layer 'space': a received ball is settled once it is at his feet (within GATHERED of the hold point) or GATHER_T after he took it,
      so the clock never stops with the ball still at the edge of his reach. Off: settled the moment he has it, as before */
   const GATHER = 20, GATHERED = 0.6, GATHER_T = 0.25;
+  /* layer 'phys' receive: RUNON the most run he keeps through a touch, STOPA how hard he brakes after it, TOUCHV the speed he moves the ball
+     to his feet at, RESD the per tick decay of the touch's leftover pace; settled once the ball is in and he is under SETTLE m/s, or SETTLE_T */
+  const RUNON = 6, STOPA = 7, TOUCHV = 3.5, RESD = 0.86, SETTLE = 3, SETTLE_T = 0.45;
   function gathered(W) { if (!(LY.F && LY.F.space) || W.h < 0) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD, pz = H.p[1] + H.h[1] * HOLD;
     return hyp(W.ball.p[0] - px, W.ball.p[2] - pz) < GATHERED || W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t) >= GATHER_T; }
-  function settled(W) { const P = W._pend; if (!P || W.end) return true; return P.carry ? !W.carry || W.t - P.tKick >= CARRY : (W.held && gathered(W)) || W.t - P.tKick >= FLIGHT; }
+  function calm(W) { if (!ph('receive') || W.h < 0 || !W.held || PPX.NOCALM) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD, pz = H.p[1] + H.h[1] * HOLD, T = W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t);
+    return (hyp(W.ball.p[0] - px, W.ball.p[2] - pz) < GATHERED && hyp(H.v[0], H.v[1]) < SETTLE) || T >= SETTLE_T; }
+  function settled(W) { const P = W._pend; if (!P || W.end) return true; return P.carry ? !W.carry || W.t - P.tKick >= CARRY : (W.held && gathered(W) && calm(W)) || W.t - P.tKick >= FLIGHT; }
   function finish(W, M) {
     const P = W._pend; if (!P) return { end: W.end || null }; W._pend = null;
     const { line, from, tKick, E, t0 } = P, hyp2 = hyp, dur = cm(W.t - tKick); let chosen = null, out, end = null;
@@ -1009,6 +1152,6 @@
     return { dec, end: end || (dec.length >= cap ? 'time' : 'open'), T: W.t, h: W.h, ev: W.log, decision: n ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(sc.reduce((a, d) => a + d.exe, 0) / n) : 0, W };
   }
 
-  const API = { on, DT, FLIGHT, CARRY, TIER, boot, start, before, begin, settled, finish, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
+  const API = { PHX, on, DT, FLIGHT, CARRY, TIER, boot, start, before, begin, settled, finish, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
   root.KickMove = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -17,6 +17,7 @@
     ['shoterr', 'Range and pressure on shots', 'shot error grows with range and a close man, first time strikes spread more'],
     ['live', '10% time once you hold the aim', 'the touch starts frozen so you can pick a type and line up the aim; once the aim is held, time runs at a tenth so you can see the press, then at full speed when you release'],
     ['space', 'Players keep their space', 'bodies keep about a metre apart in the sim (Yuka style separation between mates plus a hard gap for everyone); the drawing shows the sim as it is and snaps to it when the clock stops. Off: the old drawn only push'],
+    ['phys', 'Contact and touch are physical', 'opponents cannot run through each other, a receiver keeps his run and cushions the ball instead of having it pulled to him, the receiver meets the ball and the passer moves on, and a defender with the ball in reach and time to react wins it or deflects it by its pace. Off: the radius receive and the chance based intercepts'],
     ['move', 'Simple movement', 'one body and one ball, stepped forward at a fixed tick, never replayed from the start. A new plan only changes the target']
   ];
   const NAMES = LIST.map(x => x[0]), OFF = { live: true }, F = {}, ALIAS = { tenth: 'live', v2: 'move' }, TIME = { hold: .1 };
