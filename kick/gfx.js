@@ -54,9 +54,32 @@ export function initGfx(o) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDet; varying vec3 vWp;')
         .replace('#include <map_fragment>', '#include <map_fragment>\n{ float dv = texture2D(uDet, vWp.xz * 1.6).r * .6 + texture2D(uDet, vWp.xz * .37).r * .4; float fd = 1. - smoothstep(18., 60., length(vWp - cameraPosition)); diffuseColor.rgb *= mix(1., .55 + dv * 1.0, fd * .55); }'); };
     m.customProgramCacheKey = () => 'kick-grass'; m.needsUpdate = true; }
-  /* the ground mist read as smudges from the high views: keep it, lighter */
-  scene.traverse(x => { if (x.material && x.material.uniforms && x.material.uniforms.uA) x.material.uniforms.uA.value = .045; });
+  /* the ground mist read as smudges from the high views: lighter, and gone from the tactical overhead (frame() fades it by camera height) */
+  const mists = []; scene.traverse(x => { if (x.material && x.material.uniforms && x.material.uniforms.uA && !mists.includes(x.material)) mists.push(x.material); });
+  const fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null;
+  // ---- the team marker under each man: a crisp ring and a light fill in the team colour (the flat .4 disc read brown on the grass);
+  // it grows on the wide views so the shape reads from overhead ----
+  const mkC = document.createElement('canvas'); mkC.width = mkC.height = 128; { const g = mkC.getContext('2d'); g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 11; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.stroke(); }
+  const mkT = new THREE.CanvasTexture(mkC), mkG = new THREE.PlaneGeometry(1.3, 1.3), marks = [];
+  function markers(ST) { if (marks.length) return; for (const [arr, col] of [[ST.att, '#FF7A3D'], [ST.def, '#2B3542'], [[ST.keeper], '#2B3542']]) for (const P of arr || []) { if (!P || !P.root) continue;
+      const d = P.root.children.find(c => c.isMesh && c.geometry && c.geometry.type === 'CircleGeometry'); if (!d) continue;
+      d.geometry = mkG; d.material = new THREE.MeshBasicMaterial({ map: mkT, color: col, transparent: true, opacity: .95, depthWrite: false }); d.renderOrder = 1; marks.push(d); } }
 
+  // ---- the stand: rows of people drawn in code instead of a flat grey block ----
+  scene.traverse(x => { if (!x.isMesh || !x.geometry || x.geometry.type !== 'BoxGeometry') return; const pr = x.geometry.parameters; if (!(pr.width > 100 && pr.height > 5)) return;
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'); let sd = 11; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    g.fillStyle = '#2a2622'; g.fillRect(0, 0, 1024, 256); const pal = ['#E8622C', '#F4EEE6', '#3E7CB1', '#d9cfc4', '#4a5866', '#c94f2a', '#8a8378', '#1d1a17', '#e0b04a'];
+    for (let r = 0; r < 16; r++) { const y = 10 + r * 15.5; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y + 9, 1024, 3);
+      for (let i = 0; i < 150; i++) { if (rnd() < .12) continue; const xx = i * 6.83 + rnd() * 3; g.fillStyle = pal[(rnd() * pal.length) | 0]; g.fillRect(xx, y + 3, 5, 6); g.fillStyle = rnd() < .5 ? '#c9a27e' : '#8d6748'; g.fillRect(xx + 1, y, 3, 3); } }
+    g.fillStyle = 'rgba(30,27,24,.45)'; g.fillRect(0, 0, 1024, 256); /* a crowd in the shade of the roof, quieter than the play */
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); t.anisotropy = 4;
+    x.material = new THREE.MeshStandardMaterial({ map: t, roughness: .95 }); });
+  /* time stopped: a soft dark edge on the screen while he decides, so the freeze reads without words */
+  const vig = document.createElement('div'); vig.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse at 50% 48%,rgba(10,8,5,0) 58%,rgba(10,8,5,.38) 100%)';
+  /* a dark wash under the top line so the score and the situation read over the stand and the sky */
+  const scrim = document.createElement('div'); scrim.style.cssText = 'position:fixed;left:0;right:0;top:0;height:calc(118px + env(safe-area-inset-top));pointer-events:none;background:linear-gradient(rgba(10,8,5,.62),rgba(10,8,5,.28) 55%,rgba(10,8,5,0))';
+  const stage = document.getElementById('stage'); if (stage && stage.parentNode) { stage.parentNode.insertBefore(vig, stage.nextSibling); stage.parentNode.insertBefore(scrim, vig.nextSibling); }
   // ---- the kicker: the leg drawn back while the plan waits for Go, then through the ball at the strike (on the drawn skeleton, after the clip) ----
   const KICK = { at: -1, who: -1, n: 0 }, e1 = new THREE.Euler();
   /* an offset on top of the clip; when no clip wrote the bone since last frame, the last offset is taken off first, so nothing builds up */
@@ -86,6 +109,13 @@ export function initGfx(o) {
           const wl = spinW.length(); if (wl > 1e-3) { q.setFromAxisAngle(v3.copy(spinW).divideScalar(wl), wl * dt); ball.quaternion.premultiply(q); } } }
       lastBall = [bp.x, bp.y, bp.z]; }
     blob.visible = ball.visible !== false; blob.position.set(bp.x, .013, bp.z); { const s = R * sc * 2.6 * (1 + h * .35); blob.scale.set(s, s, 1); blob.material.opacity = .62 / (1 + h * .9); }
+    // the wide views: fog and mist scale with how far the camera is, the team markers grow so the shape reads
+    { const tgt = o.look ? o.look() : null, cd = tgt ? cam.position.distanceTo(tgt) : cam.position.y * 1.3, hi = Math.max(0, Math.min(1, (cam.position.y - 25) / 50));
+      if (fog0) { scene.fog.near = Math.max(fog0[0], cd * 1.1); scene.fog.far = Math.max(fog0[1], cd * 3.2); }
+      for (const m of mists) m.uniforms.uA.value = .045 * (1 - hi);
+      markers(ST); const k = (R3.domElement.clientHeight / 2) / Math.tan(cam.fov * Math.PI / 360);
+      for (const d of marks) { const p = d.parent; if (!p || !p.visible) continue; const dm = cam.position.distanceTo(p.position), px = .65 * k / Math.max(1, dm); d.scale.setScalar(Math.min(2.4, Math.max(1, 6 / px))); } }
+    { scrim.style.display = document.querySelector('.card.on') ? 'none' : ''; const fz = (ST.phase === 'live' || ST.phase === 'plan' || ST.phase === 'draw') && ST.frozen && ST.waitTo == null && !document.querySelector('.card.on'); const want = fz ? '1' : '0'; if (vig.style.opacity !== want) vig.style.opacity = want; }
     // the trail: on a hard strike (over 15 m/s) or a high ball, fading as it slows
     const bv = W && W.ball && W.ball.v, spd = bv ? Math.hypot(bv[0], bv[1], bv[2]) : 0, flying = v2 && ST.phase === 'anim' && W && !W.held;
     const want = flying && (h > .35 || spd > 19) ? Math.max(0, Math.min(1, (spd - 12) / 10)) + (h > 1.2 ? .35 : 0) : 0; /* a ball in the air or a hard drive, not a pass along the grass */ heat += (Math.min(1, want) - heat) * Math.min(1, dt * (want > heat ? 12 : 3));

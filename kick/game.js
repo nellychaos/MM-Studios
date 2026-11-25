@@ -67,7 +67,7 @@ const ballC = document.createElement('canvas'); ballC.width = 512; ballC.height 
   for (let i = 0; i < 12; i++) { const x = (i % 6) * 85 + (i > 5 ? 42 : 0), y = i > 5 ? 180 : 76; g.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.lineTo(x + 22 * Math.cos(a), y + 22 * Math.sin(a)); } g.fill(); } }
 const btx = new THREE.CanvasTexture(ballC); btx.colorSpace = THREE.SRGBColorSpace;
 const ball = new THREE.Mesh(new THREE.SphereGeometry(SIM.R, 32, 20), new THREE.MeshStandardMaterial({ map: btx, roughness: .5 })); ball.castShadow = true; scene.add(ball);
-const GFX = initGfx({ THREE, scene, cam, R3, ball, SIM, pitch, lite, st: () => ST }); /* the look on top (gfx.js): ball, trail, target ring, kicker, grass detail */
+const GFX = initGfx({ THREE, scene, cam, R3, ball, SIM, pitch, lite, st: () => ST, look: () => CAM.look }); /* the look on top (gfx.js): ball, trail, target ring, kicker, grass detail */
 // ---- Scout and the other players: the family model and clip bank. One load per player (no skeleton clone in the vendored three) ----
 const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); const BASE = '../golf/assets/scout/';
 const clipsP = L.loadAsync(BASE + 'scout_clips.mo.glb').catch(() => L.loadAsync(BASE + 'scout_clips.glb'));
