@@ -95,10 +95,11 @@ export function initGfx(o) {
     bend(B.upperArmL, 0, 0, -.9 * (w + f)); bend(B.upperArmR, 0, 0, .7 * (w + f)); bend(B.spine, -.1 * w + .15 * f); }
   function legRest(P) { const F = P && P.full, body = F ? F.root : P && P.px; if (body) { body.rotation.y = 0; body.position.y = 0; } }
 
+  const KDV = { t0: null, at: -1 }, SQ = new Map(); let recvN = 0, lastKind = null;
   let lastBall = null, spinW = new THREE.Vector3(), logN = 0, mid = null;
   function frame(dt, now) {
     const ST = st(); if (!ST) return; const W = ST.W, v2 = !!(W && window.KickMove && window.KickMove.on());
-    if (ST.mid !== mid) { mid = ST.mid; logN = W && W.log ? W.log.length : 0; hist.length = 0; heat = 0; lastBall = null; KICK.at = -1; KICK.yaw = null; }
+    if (ST.mid !== mid) { mid = ST.mid; logN = W && W.log ? W.log.length : 0; hist.length = 0; heat = 0; lastBall = null; KICK.at = -1; KICK.yaw = null; recvN = logN; lastKind = null; SQ.clear(); }
     // the ball's size on screen: real size up close, never under ~2.6 px across the radius far away (a mobile screen at the wide views)
     const bp = ball.position, dist = cam.position.distanceTo(bp), pxR = R * (R3.domElement.clientHeight / 2) / Math.tan(cam.fov * Math.PI / 360) / Math.max(1, dist);
     const sc = Math.min(2.4, Math.max(1, 2.6 / pxR)); ball.scale.setScalar(sc); const y = Math.max(bp.y, R * sc); const h = Math.max(0, bp.y - R); bp.y = y;
@@ -128,7 +129,8 @@ export function initGfx(o) {
         const al = i >= hist.length ? 0 : heat * .55 * (1 - u) * (1 - u); tCol.set([1, .97, .92, al, 1, .97, .92, al], i * 8); }
       tGeo.attributes.position.needsUpdate = true; tGeo.attributes.color.needsUpdate = true; }
     // the pass target
-    let tg = null; if (flying && W.dec) { if (W._land) tg = W._land; else if (W.called >= 0 && W.A[W.called]) tg = [W.A[W.called].p[0], W.A[W.called].p[1]]; }
+    const isShot = !!(W && W.event && W.event.strike && W.event.strike.target && W.event.strike.target[1] > 0); /* no ring for a shot: the goal is the target */
+    let tg = null; if (flying && W.dec && !isShot) { if (W._land) tg = W._land; else if (W.called >= 0 && W.A[W.called]) tg = [W.A[W.called].p[0], W.A[W.called].p[1]]; }
     const to = tg ? .75 : 0; tgtRing.material.opacity += (to - tgtRing.material.opacity) * Math.min(1, dt * 8);
     if (tg) { tgtRing.position.x = tg[0]; tgtRing.position.z = tg[1]; const left = Math.hypot(tg[0] - bp.x, tg[1] - bp.z); tgtRing.scale.setScalar(.8 + Math.min(1.2, left / 14) + .06 * Math.sin(now / 160)); }
     tgtRing.visible = tgtRing.material.opacity > .02;
@@ -138,6 +140,17 @@ export function initGfx(o) {
     if (v2 && ST.phase === 'plan' && ST.plan && W.h >= 0 && W.held) { const P = ST.att[W.h]; KICK.wind = Math.min(1, (KICK.wind || 0) + dt * 4); KICK.yaw = aimYaw(ST.plan.A); KICK.pw = P; legPose(P, KICK.wind * (KICK.wind * (3 - 2 * KICK.wind)), 0, KICK.yaw); }
     else { if (KICK.wind && KICK.pw && KICK.at < 0) legRest(KICK.pw); KICK.wind = 0; }
     if (KICK.at > 0) { const u = (now - KICK.at) / 1000, P = ST.att[KICK.who]; if (u > .55) { KICK.at = -1; KICK.yaw = null; legRest(P); } else { const f = u < .09 ? u / .09 : Math.max(0, 1 - (u - .09) / .46), b = u < .09 ? .9 * (1 - u / .09) : 0; legPose(P, b, f * f * (3 - 2 * f), u < .3 ? KICK.yaw : null); } }
+    // their keeper's dive (under v2 only the v1 replay played the clip): when the sim commits him (W.KS.dive), the dive clip to that side,
+    // drawn where the sim has him, then back to his own feet. dive_R goes to +x (his right, facing up the pitch at -z)
+    const KP = ST.keeper, KS = W && W.KS; if (v2 && KP) {
+      if (KS && KS.dive && KDV.t0 !== KS.t0 + ':' + mid) { KDV.t0 = KS.t0 + ':' + mid; KDV.at = now; KP.diving = true; KP.play(KS.dive > 0 ? 'dive_R' : 'dive_L', { once: true, fade: .12 }); }
+      if (KDV.at > 0) { const u = (now - KDV.at) / 1000; if (W.K && W.K.p) { KP.root.position.x += (W.K.p[0] - KP.root.position.x) * Math.min(1, dt * 14); }
+        if (u > 1.3 || (ST.phase !== 'anim' && u > .7)) { KDV.at = -1; KP.diving = false; KP.want = null; } } }
+    // squash and stretch: a short squash as a man takes the ball in, a stretch up through the strike (cartoon rabbits; the feet stay on the grass)
+    if (v2 && W.log) { for (; recvN < W.log.length; recvN++) { const L = W.log[recvN]; if (L.kind === 'hold' && L.i >= 0 && lastKind === 'flight') SQ.set(L.i, now); if (L.kind === 'flight' || L.kind === 'hold' || L.kind === 'carry') lastKind = L.kind; } }
+    for (const [i, t0] of SQ) { const P = ST.att[i], F = P && P.full, u = (now - t0) / 1000; if (!F) { SQ.delete(i); continue; } const sc0 = F.s0 || (F.s0 = F.root.scale.x);
+      if (u > .32) { F.root.scale.setScalar(sc0); SQ.delete(i); continue; } const e = Math.sin(Math.PI * u / .32) * .1; F.root.scale.set(sc0 * (1 + e * .5), sc0 * (1 - e), sc0 * (1 + e * .5)); }
+    if (KICK.at > 0) { const P = ST.att[KICK.who], F = P && P.full; if (F) { const sc0 = F.s0 || (F.s0 = F.root.scale.x), u = (now - KICK.at) / 1000, e = u < .3 ? Math.sin(Math.PI * u / .3) * .07 : 0; F.root.scale.set(sc0 * (1 - e * .4), sc0 * (1 + e), sc0 * (1 - e * .4)); } }
   }
   return { frame, ballMaps };
 }
