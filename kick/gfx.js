@@ -28,7 +28,7 @@ export function initGfx(o) {
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
     const bump = new THREE.CanvasTexture(b); return { map, bump };
   }
-  { const M = ballMaps(lite ? 512 : 1024), old = ball.material; ball.material = new THREE.MeshStandardMaterial({ map: M.map, bumpMap: M.bump, bumpScale: .35, roughness: .42, metalness: 0, emissive: '#ffffff', emissiveIntensity: .05, emissiveMap: M.map });
+  { const M = ballMaps(lite ? 512 : Math.min(innerWidth, innerHeight) < 600 ? 768 : 1024), old = ball.material; ball.material = new THREE.MeshStandardMaterial({ map: M.map, bumpMap: M.bump, bumpScale: .35, roughness: .42, metalness: 0, emissive: '#ffffff', emissiveIntensity: .05, emissiveMap: M.map });
     if (old) { if (old.map) old.map.dispose(); old.dispose(); } ball.castShadow = true; }
   /* a contact shadow straight under the ball: dark and tight on the grass, wider and fainter as it rises, so height reads from any angle */
   const blobC = document.createElement('canvas'); blobC.width = blobC.height = 64; { const g = blobC.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(.45, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
