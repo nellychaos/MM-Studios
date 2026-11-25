@@ -218,7 +218,18 @@
     if (invited && wide) W.A.forEach((a, i) => { if (i === h || a.role === 'GK' || !fb(a.role)) return; const sd = sideOf(M, i), same = sd === (B[0] >= 0 ? 1 : -1); if (!same) return; const e = hyp(a.p[0] - B[0], a.p[1] - B[1]); if (e < fbD) { fbD = e; fbJ = i; } });
     if (invited) W.A.forEach((a, i) => { if (i === h || i === midJ || i === fbJ || a.role === 'GK') return; if (!(mid(a.role) || wing(a.role))) return; const v = (a.p[1] - B[1]) - .15 * Math.abs(a.p[0] - B[0]); if (a.p[1] > B[1] + 8 && v > thirdV) { thirdV = v; thirdJ = i; } });
     const MIN = eleven ? 10 : 8;
+    /* layer 'buildup': in our own half the pivot shows in a pocket at an angle to the ball (the keeper's too), the full back on the ball side goes
+       high and wide, and the third man finds the next pocket past the first line, so a short way out exists against a press */
+    const bu = eleven && LY.F && LY.F.buildup && W.held && h >= 0 && B[1] < BUX2.ZONE, pk = {};
+    if (bu) { let pj = -1, pd = 1e9; const P0 = [B[0], B[1] + 14];
+      W.A.forEach((a, i) => { if (i === h || a.role === 'GK' || !mid(a.role)) return; const e = hyp(a.p[0] - P0[0], a.p[1] - P0[1]); if (e < pd) { pd = e; pj = i; } });
+      if (pj >= 0) { midJ = pj; pk[pj] = pocket(W, B, W.A[pj].p, BUX2.R1, BUX2.A1, h, pk); }
+      if (thirdJ < 0) W.A.forEach((a, i) => { if (i === h || i === midJ || a.role === 'GK' || !(mid(a.role) || wing(a.role) || st(a.role))) return; const v = (a.p[1] - B[1]) - .15 * Math.abs(a.p[0] - B[0]); if (a.p[1] > B[1] + 8 && v > thirdV) { thirdV = v; thirdJ = i; } });
+      if (thirdJ >= 0 && thirdJ !== midJ) pk[thirdJ] = pocket(W, B, W.A[thirdJ].p, BUX2.R3, BUX2.A3, h, pk);
+      let fj = -1, fd = 1e9; W.A.forEach((a, i) => { if (i === h || !fb(a.role) || (sideOf(M, i) === 1) !== (B[0] >= 0) && Math.abs(B[0]) > 6) return; const e = hyp(a.p[0] - B[0], a.p[1] - B[1]); if (e < fd) { fd = e; fj = i; } });
+      if (fj >= 0) { fbJ = fj; const sd = sideOf(M, fj); pk[fj] = place(sd * BUX2.FBX, Math.min(L - 1.5, B[1] + BUX2.FBZ)); } }
     W.A.forEach((a, i) => {
+      if (bu && pk[i] && i !== h && (W.held || W.carry) && i !== W.called) { setTgt(a, place(pk[i][0], pk[i][1]), 'run', B, true); return; }
       if (i === h && (W.held || W.carry)) {
         if (W.carry) {
           const left = hyp(W.carry[0] - a.p[0], W.carry[1] - a.p[1]);
@@ -323,6 +334,17 @@
   }
 
   function GAtt() { return null; }
+  /* layer 'buildup': a support spot near the ball, R metres off at an angle from straight up the pitch in A (radians), as far from the nearest defender
+     and from the pass lane's nearest defender as it can be, a little forward, not on top of a mate */
+  const BUX2 = { ZONE: -45, R1: [10, 13, 16], A1: [-1.2, -.8, -.4, 0, .4, .8, 1.2], R3: [18, 22, 26], A3: [-.6, -.3, 0, .3, .6], FBX: 29, FBZ: 12, KEEP: 8, LANE: .7, FWD: .08, MOVE: .06, MATE: 6 };
+  function pocket(W, B, at, RS, AS, h, taken) { let best = null, bs = -1e9;
+    for (const r of RS) for (const an of AS) { const q = place(B[0] + r * Math.sin(an), B[1] + r * Math.cos(an)); if (q[1] > -3) continue;
+      let dm = 1e9, dl = 1e9; const dx = q[0] - B[0], dz = q[1] - B[1], d2 = dx * dx + dz * dz || 1;
+      for (const d of W.D) { const e = hyp(d.p[0] - q[0], d.p[1] - q[1]); if (e < dm) dm = e; const u = clamp(((d.p[0] - B[0]) * dx + (d.p[1] - B[1]) * dz) / d2, 0, 1), el = hyp(d.p[0] - B[0] - dx * u, d.p[1] - B[1] - dz * u); if (el < dl) dl = el; }
+      let mate = 1e9; W.A.forEach((a, i) => { if (i === h || a.p === at) return; const e = hyp(a.p[0] - q[0], a.p[1] - q[1]); if (e < mate) mate = e; }); for (const k in taken) { const t = taken[k]; if (t) mate = Math.min(mate, hyp(t[0] - q[0], t[1] - q[1])); }
+      const sc = Math.min(dm, BUX2.KEEP) + BUX2.LANE * Math.min(dl, BUX2.KEEP) + BUX2.FWD * (q[1] - B[1]) - BUX2.MOVE * hyp(q[0] - at[0], q[1] - at[1]) - (mate < BUX2.MATE ? (BUX2.MATE - mate) : 0);
+      if (sc > bs) { bs = sc; best = q; } }
+    return best; }
 
   /* layer 'starts': the Eleven press reacts to the ball instead of holding one high block. Triggers (a back or square pass, a poor touch, a receiver
      facing his own goal) send two or three men for PRX.PT seconds and step the line up PRX.UP; the line being broken or the ball being switched sends
@@ -1204,6 +1226,6 @@
     return { dec, end: end || (dec.length >= cap ? 'time' : 'open'), T: W.t, h: W.h, ev: W.log, decision: n ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(sc.reduce((a, d) => a + d.exe, 0) / n) : 0, W };
   }
 
-  const API = { PHX, MKX, on, DT, FLIGHT, CARRY, TIER, boot, start, before, begin, settled, finish, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
+  const API = { BUX2, PHX, MKX, on, DT, FLIGHT, CARRY, TIER, boot, start, before, begin, settled, finish, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
   root.KickMove = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

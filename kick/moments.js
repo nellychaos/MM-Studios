@@ -513,7 +513,19 @@
       const f = FEAT.carry(raw, dn, dp), p = chance('carry', f); out.push({ id: 'carry', kind: 'carry', label: 'the carry', target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
     if (hyp(B[0], B[1]) < 35) { const d = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / d, 0, 1), raw = lane(S, B, [0, 0], 24, M, false), f = FEAT.shot(d, ang, raw, Math.abs(S.K[0] - B[0] * .9 / (d || 1))), p = bval('shot', chance('shot', f), d / 30);
       const aim = S.K[0] - B[0] * .9 / d > 0 ? -2.7 : 2.7; out.push({ id: 'shot', kind: 'shot', label: 'the shot', target: [aim, 0], p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
+    if (M.eleven && LY.buildup) buildUp(M, S, B, h, out);
     let best = null; for (const o of out) if (!best || o.value > best.value) best = o; return { S, B, h, T, list: out, best }; }
+  /* layer 'buildup': in its own half an Eleven side values ground and men beaten, not only the threat at the target (the threat map is nearly flat
+     this far from goal, so a sure six metre carry or a ball back used to beat a pass through the first line). BUX.G per 10 m gained up to halfway,
+     BUX.LB per man the ball goes past, less BUX.LOSS times the chance it is lost times their threat from where it is lost, a calm ball back (no man within BUX.CALM) keeps BUX.BACK of its value, the keeper does not dribble (BUX.GKC) */
+  const BUX = { ZONE: -45, G: .0006, LB: .0004, NB: 4, BACK: .75, CALM: 4, GKC: .25, LOSS: .2 };
+  function buildUp(M, S, B, h, out) { if (B[1] >= BUX.ZONE) return; let dn = 1e9; for (const q of S.D) { const e = hyp(q[0] - B[0], q[1] - B[1]); if (e < dn) dn = e; }
+    const gk = M.A[h] && M.A[h].role === 'GK';
+    for (const o of out) { if (o.kind === 'shot' || o.offside) continue; const tz = o.target[1];
+      if (o.kind === 'carry' && gk) { o.value = Math.round(o.value * BUX.GKC * 10000) / 10000; continue; }
+      let nb = 0; if (o.kind === 'pass') for (const q of S.D) if (q[1] > B[1] + 1 && q[1] < tz - 1) nb++;
+      const gain = Math.max(0, Math.min(tz, -50) - B[1]) / 10, add = o.p * (BUX.G * gain + BUX.LB * Math.min(nb, BUX.NB));
+      let v = o.value + add - BUX.LOSS * (1 - o.p) * xT([o.target[0], -105 - tz]); if (o.kind === 'pass' && tz < B[1] - 3 && dn > BUX.CALM) v *= BUX.BACK; o.value = Math.round(v * 10000) / 10000; } }
   // ---- pro mode: the value of any ball, not only the listed ones. tgt is where the ball is meant to end up, o.air for a lofted ball or a dink ----
   // The receiver is whoever wins the race to the spot (a run picked up on the move), against the nearest defender's race and the lane on the way.
   // PCAL: fitted against the sim with receivers reading the ball (node /tmp/vfit.js style check, 400 seeds, about 7000 balls, ECE .04)
@@ -625,6 +637,6 @@
   function eleven(seed, o = {}) { return make(seed, Object.assign({}, o, { eleven: true, phase: 'goalkick' })); }
   /* the M5 switches read the central layers (layers.js): pair and onPass are the press layer */
   const OPT = { backStep: false, get pair() { return LY.press; }, set pair(v) { LY.press = !!v; }, get onPass() { return LY.press; }, set onPass(v) { LY.press = !!v; }, get shadow() { return LY.shadow; }, set shadow(v) { LY.shadow = !!v; }, get gap() { return LY.gap; }, set gap(v) { LY.gap = !!v; } }; // M5: press pair/on-pass, multi cover-shadow, back-row gap resolve (tests A/B)
-  const API = { BVX, OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, eleven, real, PH, start, runPos, runVel, rawAt, runAt, velAt, checkingBack, chasing, chaseFlight, isOffsidePos, runLabel, holdCoast, steerHold, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, offerPlan, refreshOffers, reshapeHold, cm, hyp, clamp };
+  const API = { BUX, BVX, OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, eleven, real, PH, start, runPos, runVel, rawAt, runAt, velAt, checkingBack, chasing, chaseFlight, isOffsidePos, runLabel, holdCoast, steerHold, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, offerPlan, refreshOffers, reshapeHold, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

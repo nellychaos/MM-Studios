@@ -233,6 +233,6 @@
     out.matched = got.score === rec.score && got.end === rec.end && got.pick === rec.pick; if (!out.matched) out.problems.push('the card does not match the lines'); out.record = got; return out; }
   function share(rec) { const played = rec.pick ? `I played ${rec.pick}.` : 'I played nothing.';
     return `Scout Kick Daily No. ${rec.no}\n${played}\nChances ${rec.score}.${rec.end === 'goal' ? ' Goal.' : ''}`; }
-  const API = { calls, aimPreview, LIVE, carryHow, aimFor, found, WORD, MAXDEC, ELEVEN_DEC, DAILY_DEC, DAILY_LIMIT, chanceScore, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT };
+  const API = { calls, aimPreview, LIVE, carryHow, aimFor, found, WORD, MAXDEC, ELEVEN_DEC, DAILY_DEC, DAILY_LIMIT, chanceScore, closedAt, play, lineFor, bot, daily, dayNo, hash, recordFrom, replay, share, G, OPT, patient };
   root.KickRules = API; if (N) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

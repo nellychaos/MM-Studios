@@ -22,6 +22,7 @@
     ['mark', 'Goal side marking', 'defenders pick up the runner in their zone and track him goal side, so a run has to beat a man and not just find space'],
     ['botval', 'Bots value options by the physical game', 'the bot scores passes and shots with the physical lanes, reach and pressure, so it shoots when a chance is real and passes when a lane is open'],
     ['starts', 'Eleven starts vary and the press reacts', 'an Eleven possession starts against a high press, a mid block, a low block or on the counter; the press steps up on a back pass, a poor touch or a man facing his own goal, and drops when it is beaten or the ball is switched'],
+    ['buildup', 'Build out from the back', 'in an Eleven the side values a ball that beats a man or gains ground in its own half, the keeper plays it instead of dribbling, and the pivot, full backs and third man find pockets the press has left, at an angle to the ball'],
     ['move', 'Simple movement', 'one body and one ball, stepped forward at a fixed tick, never replayed from the start. A new plan only changes the target']
   ];
   const NAMES = LIST.map(x => x[0]), OFF = { live: true, botval: true }, F = {}, ALIAS = { tenth: 'live', v2: 'move' }, TIME = { hold: .1 };
