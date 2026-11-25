@@ -59,16 +59,23 @@ export function initGfx(o) {
 
   // ---- the kicker: the leg drawn back while the plan waits for Go, then through the ball at the strike (on the drawn skeleton, after the clip) ----
   const KICK = { at: -1, who: -1, n: 0 }, e1 = new THREE.Euler();
-  const bend = (b, x, y = 0, z = 0) => { if (!b) return; e1.set(x, y, z); q.setFromEuler(e1); b.quaternion.multiply(q); };
-  function legPose(P, back, through) { const F = P && P.full; if (!F || !F.B) return; const B = F.B, w = back, f = through;
-    /* back: thigh behind, knee folded, arms out for balance; through: thigh swings forward past the ball, knee opens */
-    const th = -.85 * w + 1.25 * f, sh = .95 * w + .15 * f; bend(B.thighR, th); bend(B.shinR, sh); bend(B.thighL, .12 * w - .1 * f);
-    bend(B.upperArmL, 0, 0, -.6 * (w + f)); bend(B.upperArmR, 0, 0, .45 * (w + f)); bend(B.spine, -.12 * w + .18 * f); }
+  /* an offset on top of the clip; when no clip wrote the bone since last frame, the last offset is taken off first, so nothing builds up */
+  const bend = (b, x, y = 0, z = 0) => { if (!b) return; const u = b.userData; if (u.gq && b.quaternion.equals(u.gq)) b.quaternion.copy(u.base); (u.base = u.base || new THREE.Quaternion()).copy(b.quaternion);
+    e1.set(x, y, z); q.setFromEuler(e1); b.quaternion.multiply(q); (u.gq = u.gq || new THREE.Quaternion()).copy(b.quaternion); };
+  const tilt = (body, x) => { const u = body.userData; if (u.gx != null && body.rotation.x === u.gx) body.rotation.x = u.bx; u.bx = body.rotation.x; body.rotation.x = Math.max(-.5, Math.min(.6, u.bx + x)); u.gx = body.rotation.x; };
+  /* Scout's legs are short and sit inside the body, so the kick reads from the whole body: back is the leg drawn back, the body
+     leaning back and turned away from the line, the arms out; through is the swing, the body over the ball and turned through it, a small lift */
+  function legPose(P, back, through, yaw) { const F = P && P.full; if (!P) return; if (yaw != null) { let dd = yaw - P.root.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); P.root.rotation.y += dd * Math.min(1, .25 + .5 * (back + through)); }
+    const body = F ? F.root : P.px; if (body) { body.rotation.order = 'YXZ'; body.rotation.y = -.3 * back + .25 * through; tilt(body, -.08 * back + .2 * through); body.position.y = .07 * through; }
+    if (!F || !F.B) return; const B = F.B, w = back, f = through;
+    bend(B.thighR, -1.3 * w + 1.5 * f); bend(B.shinR, 1.1 * w + .1 * f); bend(B.thighL, .15 * w - .15 * f);
+    bend(B.upperArmL, 0, 0, -.9 * (w + f)); bend(B.upperArmR, 0, 0, .7 * (w + f)); bend(B.spine, -.1 * w + .15 * f); }
+  function legRest(P) { const F = P && P.full, body = F ? F.root : P && P.px; if (body) { body.rotation.y = 0; body.position.y = 0; } }
 
   let lastBall = null, spinW = new THREE.Vector3(), logN = 0, mid = null;
   function frame(dt, now) {
     const ST = st(); if (!ST) return; const W = ST.W, v2 = !!(W && window.KickMove && window.KickMove.on());
-    if (ST.mid !== mid) { mid = ST.mid; logN = W && W.log ? W.log.length : 0; hist.length = 0; heat = 0; lastBall = null; KICK.at = -1; }
+    if (ST.mid !== mid) { mid = ST.mid; logN = W && W.log ? W.log.length : 0; hist.length = 0; heat = 0; lastBall = null; KICK.at = -1; KICK.yaw = null; }
     // the ball's size on screen: real size up close, never under ~2.6 px across the radius far away (a mobile screen at the wide views)
     const bp = ball.position, dist = cam.position.distanceTo(bp), pxR = R * (R3.domElement.clientHeight / 2) / Math.tan(cam.fov * Math.PI / 360) / Math.max(1, dist);
     const sc = Math.min(2.4, Math.max(1, 2.6 / pxR)); ball.scale.setScalar(sc); const y = Math.max(bp.y, R * sc); const h = Math.max(0, bp.y - R); bp.y = y;
@@ -96,10 +103,11 @@ export function initGfx(o) {
     if (tg) { tgtRing.position.x = tg[0]; tgtRing.position.z = tg[1]; const left = Math.hypot(tg[0] - bp.x, tg[1] - bp.z); tgtRing.scale.setScalar(.8 + Math.min(1.2, left / 14) + .06 * Math.sin(now / 160)); }
     tgtRing.visible = tgtRing.material.opacity > .02;
     // the kicker
-    if (v2 && W.log) { for (; logN < W.log.length; logN++) { const L = W.log[logN]; if (L.kind === 'flight' && L.i >= 0) { KICK.at = now; KICK.who = L.i; } } }
-    if (v2 && ST.phase === 'plan' && ST.plan && W.h >= 0 && W.held) { const P = ST.att[W.h]; KICK.wind = Math.min(1, (KICK.wind || 0) + dt * 5); legPose(P, KICK.wind * .8, 0); }
-    else KICK.wind = 0;
-    if (KICK.at > 0) { const u = (now - KICK.at) / 1000; if (u > .5) KICK.at = -1; else { const P = ST.att[KICK.who], f = u < .1 ? u / .1 : Math.max(0, 1 - (u - .1) / .4), b = u < .1 ? .8 * (1 - u / .1) : 0; legPose(P, b, f * f * (3 - 2 * f)); } }
+    if (v2 && W.log) { for (; logN < W.log.length; logN++) { const L = W.log[logN]; if (L.kind === 'flight' && L.i >= 0) { KICK.at = now; KICK.who = L.i; if (KICK.yaw == null && W.ball && W.ball.v) KICK.yaw = Math.atan2(W.ball.v[0], W.ball.v[2]); } } }
+    const aimYaw = A => A && Math.hypot(A.dx, A.dz) > .3 ? Math.atan2(A.dx, A.dz) : null;
+    if (v2 && ST.phase === 'plan' && ST.plan && W.h >= 0 && W.held) { const P = ST.att[W.h]; KICK.wind = Math.min(1, (KICK.wind || 0) + dt * 4); KICK.yaw = aimYaw(ST.plan.A); KICK.pw = P; legPose(P, KICK.wind * (KICK.wind * (3 - 2 * KICK.wind)), 0, KICK.yaw); }
+    else { if (KICK.wind && KICK.pw && KICK.at < 0) legRest(KICK.pw); KICK.wind = 0; }
+    if (KICK.at > 0) { const u = (now - KICK.at) / 1000, P = ST.att[KICK.who]; if (u > .55) { KICK.at = -1; KICK.yaw = null; legRest(P); } else { const f = u < .09 ? u / .09 : Math.max(0, 1 - (u - .09) / .46), b = u < .09 ? .9 * (1 - u / .09) : 0; legPose(P, b, f * f * (3 - 2 * f), u < .3 ? KICK.yaw : null); } }
   }
   return { frame, ballMaps };
 }
