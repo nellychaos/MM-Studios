@@ -218,6 +218,10 @@ export function initGfx(o) {
         if (P && d < 15 && d > .6 && run < 3.2) { let R0 = RECV.get(ci); if (!R0) RECV.set(ci, R0 = { yaw: P.root.rotation.y }); const want = Math.atan2(bp.x - P.root.position.x, bp.z - P.root.position.z);
           let dd = want - R0.yaw; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); const mx = Math.min(.3, 6 * dt); R0.yaw += Math.max(-mx, Math.min(mx, dd)); P.root.rotation.y = R0.yaw;
           if (P.full && P.full.B) { const e = Math.max(0, 1 - d / 15); bend(P.full.B.upperArmL, 0, 0, -.35 * e); bend(P.full.B.upperArmR, 0, 0, .35 * e); bend(P.full.B.spine, -.08 * e); } } else RECV.delete(ci); } }
+    // eyes on the ball: every man's head (and a little of his neck) turns to track it, up to about 60 degrees off his body, at a head's pace
+    if (v2 && !(W && W.end === 'goal')) for (const P of [ST.keeper, ...ST.att, ...ST.def]) { const F = P && P.full; if (!F || !F.B || !F.B.head || !P.root.visible) continue;
+      let d = Math.atan2(bp.x - P.root.position.x, bp.z - P.root.position.z) - P.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); const want = Math.max(-1.05, Math.min(1.05, d)) * (Math.abs(d) > 2.4 ? 0 : 1);
+      P.hy = P.hy == null ? want : P.hy + Math.max(-7 * dt, Math.min(7 * dt, want - P.hy)); bend(F.B.neck, 0, P.hy * .35); bend(F.B.head, 0, P.hy * .65); }
   }
   const api = { frame, ballMaps, net, GOALFX, RESTS, KICK, glow, findRibbon }; window.__gfx = api; /* read by the shot tools */
   return api;
