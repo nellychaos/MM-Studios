@@ -566,7 +566,11 @@
       for (const air of r > 20 ? [false, true] : [false]) { const v = valueAt(M, T, ev, h, tgt, { air }); if (v.kind === 'pass' && v.value > 0) out.push(Object.assign(v, { mine: false, found: true })); } }
     return out.sort((x, y) => y.value - x.value); }
   // ---- the realism filter ----
-  function real(M) { const S = stateAt(M, 0), all = S.A.concat(S.D), why = [];
+  function real(M) {
+    /* value layers change listed chances, which would make make() accept a different k and so move seeds (Daily and the lessons) */
+    const sv = { shotfit: LY.shotfit, botval: LY.botval, buildup: LY.buildup }; LY.shotfit = LY.botval = LY.buildup = false;
+    try { return real0(M); } finally { Object.assign(LY, sv); } }
+  function real0(M) { const S = stateAt(M, 0), all = S.A.concat(S.D), why = [];
     for (const p of all) if (!inPitch(p)) why.push('off the pitch');
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (hyp(all[i][0] - all[j][0], all[i][1] - all[j][1]) < 1.3) { why.push('players on top of each other'); i = all.length; break; }
     const B = S.A[M.carrier], pr = S.D[M.presser]; if (hyp(pr[0] - B[0], pr[1] - B[1]) < 3) why.push('pressed before the start');

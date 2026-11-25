@@ -44,7 +44,7 @@
       check(M, res) { for (const p of passes(M, res)) if (Math.abs(p.from[0]) > 16 && inBox(p.at) && Math.abs(p.at[0]) < 12 && p.high) return 'pass'; return null; },
       done: 'Found him in the box', hint: 'Aim between the keeper and the back line, where a mate is running' },
     { id: 'shot', title: 'Shoot or work it', teach: 'Shoot from a good spot, not from range',
-      line: 'Do not snatch at it from range. Work a clear look inside the box, then hit the target.', phase: 'boxrun', seed: 9, diff: .35, demo: [{dx: -15.79, dz: 14.75, type: 'ground'}, {dx: -1, dz: 17.2, type: 'shot'}],
+      line: 'Do not snatch at it from range. Work a clear look inside the box, then hit the target.', phase: 'boxrun', seed: 9, diff: .35, demo: [{dx: -15.79, dz: 14.75, type: 'ground'}, {dx: -3, dz: 17.2, type: 'shot'}],
       check(M, res) { const d = res.dec[res.dec.length - 1]; if (!d || !['goal', 'saved', 'wide', 'over'].includes(d.out)) return null; const B = d.from, far = hyp(B[0], B[1]);
         if (far > 18) return 'Too far out. Work it closer first'; return d.out === 'goal' || d.out === 'saved' ? 'pass' : 'Off target. Pick a corner'; },
       done: 'A shot from a good spot', hint: 'Shot type, aim low and across the keeper' }
