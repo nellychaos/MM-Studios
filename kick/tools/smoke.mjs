@@ -1,6 +1,7 @@
 // Playability smoke for Scout Kick: plays the default URL like a player in headless Chrome (real pointer pulls, the type chips, Go, the cards)
 // and reports what stops play. Free eleven possessions, Daily days (date overridden), every Tutorial lesson.
 //   node --experimental-websocket kick/tools/smoke.mjs [--url https://host/kick/] [--size 390x844] [--eleven 10] [--daily 5] [--tut] [--shots dir] [--query move=v1]
+//   [--eseed N] starts the first free eleven possession from seed N; [--policy bot] aims every eleven touch at the bot's own pick (the patient best option)
 // Counts: soft locks, kicks that did not fire, receives that never resolved (over 14 s of game time in flight), stuck balls, drawn bodies that jump
 // further than they can move in the game time that passed (teleports) or spin round in one frame (flips), overlapping bodies, frames with the ball
 // off screen while in play, spacing (frames with two drawn bodies under 0.8 m, mate pairs within 2 m per frame, carrier to ball at the decide frame), console errors, Daily record ends that differ from what was played, and frame times (early against late half).
@@ -9,7 +10,7 @@ import { serve, launch } from '../../tools/mechanics/cdp.mjs';
 import fs from 'fs';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
 const [W, H] = String(arg('size', '390x844')).split('x').map(Number), NE = +arg('eleven', 0), ND = +arg('daily', 0), TUT = !!arg('tut', false), SHOTS = arg('shots', null), Q = arg('query', '');
-const all = !NE && !ND && !TUT, nE = all ? 10 : NE, nD = all ? 5 : ND, doT = all || TUT;
+const ESEED = +arg('eseed', 0), POL = arg('policy', null), all = !NE && !ND && !TUT, nE = all ? 10 : NE, nD = all ? 5 : ND, doT = all || TUT;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const srv = arg('url', null) ? null : await serve(decodeURIComponent(new URL('../..', import.meta.url).pathname)), base = arg('url', null) || srv.url + '/kick/';
 const { page, close } = await launch(), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -46,7 +47,8 @@ async function click(sel) { const r = await ev(`(() => { const e = document.quer
 async function load() { await page.goto(base + (Q ? (base.includes('?') ? '&' : '?') + Q : '')); for (let i = 0; i < 400 && !(await ev('!!window.__kickReady && !!window.__kick && __kick.ready()')); i++) await sleep(150); await ev(HOOK); }
 /* a target like a player would pick, then the pull on screen that asks for it (the pull is read as if it began on the ball) */
 async function pickAim(policy, forced) { return ev(`(() => { const policy = ${JSON.stringify(policy)}; let A = ${JSON.stringify(forced || null)}, L0 = null; const K = __kick, S = K.ST, M = S.M, h = S.W ? S.W.h : S.res.h, T = S.T0 + S.clock, B = S.S.ball;
-  L0 = (K.G.options(M, T, S.ev, h).list || []); if (!A) { const L = L0.filter(o => o.target && o.kind !== 'carry'), dist = Math.hypot(B[0], B[1]), shot = L.find(o => o.kind === 'shot'), by = (a, b) => (b.value || 0) - (a.value || 0); let o = null, type = 'auto';
+  L0 = (K.G.options(M, T, S.ev, h).list || []); if (!A && policy === 'bot') { const E = K.G.options(M, T, S.ev, h), o = K.RU.patient(E); if (o) { const a = K.RU.aimFor(E.B, o, o.kind === 'carry' ? { type: 'carry' } : {}).aim; A = { dx: a.dx, dz: a.dz, type: a.type === 'ground' ? 'auto' : a.type, kind: o.kind }; } }
+  if (!A) { const L = L0.filter(o => o.target && o.kind !== 'carry'), dist = Math.hypot(B[0], B[1]), shot = L.find(o => o.kind === 'shot'), by = (a, b) => (b.value || 0) - (a.value || 0); let o = null, type = 'auto';
     if (shot && dist < 25) { o = shot; type = 'shot'; } /* a player shoots when a chance is offered inside 25 m, whatever the plan */
     else if (policy === 'through') { o = L.filter(x => x.kind !== 'shot' && x.target[1] > B[1] + 6).sort(by)[0]; type = 'through'; }
     else if (policy === 'cross' && Math.abs(B[0]) > 12) { o = L.filter(x => x.kind !== 'shot' && Math.abs(x.target[0]) < 12 && x.target[1] > -18).sort(by)[0]; type = 'lofted'; }
@@ -71,13 +73,13 @@ async function touch(policy, forced) { const g = await pickAim(policy, forced); 
   let fired = false; for (let i = 0; i < 40 && !fired; i++) { await sleep(100); fired = await ev(`(() => { const S = __kick.ST, b0 = ${JSON.stringify(b0)}; if (!S.W || !b0) return S.phase === 'anim'; return S.W.dec.length > b0[2] || Math.hypot(S.W.ball.p[0] - b0[0], S.W.ball.p[2] - b0[1]) > .4 || S.phase === 'anim'; })()`); }
   if (!fired) { R.kickFail.push({ why: 'Go did not kick', s: await ST(), A: g.A }); await snap('nokick'); return 'nokick'; }
   R.kicks++; await settle(); const o = await ev('(() => { const W = __kick.ST.W; return W ? { end: W.end, out: W.out, h: W.h } : null; })()'); R.outcomes.push({ type: g.A.type, L: +Math.hypot(g.A.dx, g.A.dz).toFixed(1), offered: g.offered, ...o }); return o ? { ...o, offered: g.offered } : o; }
-async function eleven(n) { await load(); await snap('title'); await click('#pFree'); await sleep(400); const pol = ['best', 'through', 'cross', 'pass', 'best']; let poss = 0, k = 0, guard = 0;
+async function eleven(n) { await load(); await snap('title'); await click('#pFree'); await sleep(400); if (ESEED) { await ev(`(() => { __kick.ST.mode = 'eleven'; __kick.startMoment(__kick.G.eleven(${ESEED}, { difficulty: __kick.ST.diff || .5 })); return 1; })()`, 60000); await sleep(400); } const pol = ['best', 'through', 'cross', 'pass', 'best']; let poss = 0, k = 0, guard = 0;
   while (poss < n && guard++ < n * 30) { const s = await settle(); if (s.stall) { await ev('__kick.ST.mode = "eleven"; document.getElementById("next").click()'); poss++; continue; }
     if (s.go) { await click('#goPlay'); await sleep(300); continue; } if (s.rv) { await click('#rvGo'); await sleep(300); continue; }
     if (s.endc) { const e = await ev('__kick.ST.res.end'); R.ends[e] = (R.ends[e] || 0) + 1;
       const es = await ev(`(() => { const r = __kick.ST.res, M = __kick.ST.M; let how = M.start === 'counter' ? 'start' : 'none'; if (how === 'none') for (const x of (r.ev || [])) { if (x.kind === 'flight' && x.recv != null && x.to && x.to[1] > -50) { how = Math.hypot(x.to[0] - x.from[0], x.to[1] - x.from[1]) >= 30 ? 'long' : 'short'; break; } if (x.kind === 'carry' && x.to && x.to[1] > -50) { how = 'short'; break; } } return how; })()`); if (R.elevenPoss.length) R.elevenPoss[R.elevenPoss.length - 1].escape = es; if (e === 'goal') R.goals++; poss++; R.possessions++; if (poss <= 2 || e === 'goal') await snap('end-' + e); await click('#next'); await sleep(400); k = 0; continue; }
     if (s.ph === 'live' || s.ph === 'plan') { if (k === 0) { const st = await ev(`(() => { const M = __kick.ST.M, W = __kick.ST.W; return { start: M.start || 'old', inHalf: (W ? W.D.map(d => d.p[1]) : M.D.map(d => d.z)).filter(z => z < -50).length }; })()`); if (!R.elevenPoss.some(x => x.start === st.start)) await snap('start-' + st.start); R.elevenPoss.push(st); }
-      if (k === 0 && poss < 2) await snap(`p${poss}-decide`); const r = await touch(k > 5 ? 'best' : pol[(poss + k) % pol.length]); k++; if (poss < 2 && k < 4) await snap(`p${poss}-t${k}`); if (r === 'nokick' || r === 'noopt') await touch('best', { dx: 0, dz: 4, type: 'carry' }); continue; }
+      if (k === 0 && poss < 2) await snap(`p${poss}-decide`); const r = await touch(POL || (k > 5 ? 'best' : pol[(poss + k) % pol.length])); k++; if (poss < 2 && (k < 4 || POL)) await snap(`p${poss}-t${k}`); if (r === 'nokick' || r === 'noopt') await touch('best', { dx: 0, dz: 4, type: 'carry' }); continue; }
     await sleep(200); } }
 async function daily(n) { for (let d = 0; d < n; d++) { const key = new Date(Date.UTC(2026, 10, 16 + d)).toISOString().slice(0, 10); await load(); await ev(`localStorage.removeItem('kick.v2'); MMStudios.dateKey = () => '${key}'; 1`);
   await click('#pDaily'); await sleep(400); const day = { key, touches: 0, shot: false, end: null }; let guard = 0, k = 0;
