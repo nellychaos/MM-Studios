@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../golf/assets/vendor/three-0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../core/vendor/meshopt_decoder.module.js';
+import { initGfx } from './gfx.js';
 const SIM = window.KickSim, RU = window.KickRules, G = window.KickMoments, CORE = window.MMStudios, $ = id => document.getElementById(id);
 const lite = /[?&]lowfx=1/.test(location.search);
 // ---- renderer, scene, light ----
@@ -66,6 +67,7 @@ const ballC = document.createElement('canvas'); ballC.width = 512; ballC.height 
   for (let i = 0; i < 12; i++) { const x = (i % 6) * 85 + (i > 5 ? 42 : 0), y = i > 5 ? 180 : 76; g.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.lineTo(x + 22 * Math.cos(a), y + 22 * Math.sin(a)); } g.fill(); } }
 const btx = new THREE.CanvasTexture(ballC); btx.colorSpace = THREE.SRGBColorSpace;
 const ball = new THREE.Mesh(new THREE.SphereGeometry(SIM.R, 32, 20), new THREE.MeshStandardMaterial({ map: btx, roughness: .5 })); ball.castShadow = true; scene.add(ball);
+const GFX = initGfx({ THREE, scene, cam, R3, ball, SIM, pitch, lite, st: () => ST, look: () => CAM.look }); /* the look on top (gfx.js): ball, trail, target ring, kicker, grass detail */
 // ---- Scout and the other players: the family model and clip bank. One load per player (no skeleton clone in the vendored three) ----
 const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); const BASE = '../golf/assets/scout/';
 const clipsP = L.loadAsync(BASE + 'scout_clips.mo.glb').catch(() => L.loadAsync(BASE + 'scout_clips.glb'));
@@ -577,5 +579,5 @@ const pv = new THREE.Vector3(); let last = performance.now(); R3.setAnimationLoo
   ring.visible = ST.phase === 'ready' || ST.phase === 'live' || ST.phase === 'draw' || ST.phase === 'plan'; if (ring.visible && ST.S) { ring.position.x = ST.S.ball[0]; ring.position.z = ST.S.ball[1]; if (ST.phase !== 'ready') ring.material.opacity = .35 + .25 * Math.sin(now / 300); }
   if ((ST.phase === 'live' || ST.phase === 'draw' || ST.phase === 'plan') && ST.closeAt != null) { const left = ST.closeAt - ST.T0 - ST.clock; $('press').style.width = Math.max(0, Math.min(100, left / 4 * 100)) + '%'; $('pressW').style.opacity = 1; } else $('pressW').style.opacity = 0;
   for (const t of tags) { pv.copy(t.p).project(cam); const hw = (t.w = t.w || t.el.offsetWidth || 120) / 2 + 6; t.el.style.transform = `translate(${Math.max(hw, Math.min(innerWidth - hw, (pv.x * .5 + .5) * innerWidth))}px,${(-pv.y * .5 + .5) * innerHeight}px) translate(-50%,-130%)`; }
-  aware(now); R3.render(scene, cam); });
+  aware(now); GFX.frame(dt, now); R3.render(scene, cam); });
 resize();
