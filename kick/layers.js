@@ -22,6 +22,10 @@
     ['mark', 'Goal side marking', 'defenders pick up the runner in their zone and track him goal side, so a run has to beat a man and not just find space'],
     ['botval', 'Bots value options by the physical game', 'the bot scores passes and shots with the physical lanes, reach and pressure, so it shoots when a chance is real and passes when a lane is open'],
     ['starts', 'Eleven starts vary and the press reacts', 'an Eleven possession starts against a high press, a mid block, a low block or on the counter; the press steps up on a back pass, a poor touch or a man facing his own goal, and drops when it is beaten or the ball is switched'],
+    ['shotfit', 'Shots read their range', 'a shot is valued by how far out it is and the angle to the goal, fitted to what the sim does, so a chance in the box is taken and a speculative one from range is not'],
+    ['clocktune', 'Timers match the new clock', 'settle, gather and the time before a man can play the ball again are counted in the same seconds as the play, not the old clock that ran fast'],
+    ['strike', 'The strike is at his feet', 'the ball is played from just in front of the body, a foot away, not half a metre out'],
+    ['follow', 'The view stays with the ball', 'in flight the camera keeps the ball and where it is going on screen and updates often enough that a fast ball does not run off the frame, and drawn men keep up when a frame is slow'],
     ['buildup', 'Build out from the back', 'in an Eleven the side values a ball that beats a man or gains ground in its own half, the keeper plays it instead of dribbling, and the pivot, full backs and third man find pockets the press has left, at an angle to the ball'],
     ['move', 'Simple movement', 'one body and one ball, stepped forward at a fixed tick, never replayed from the start. A new plan only changes the target']
   ];

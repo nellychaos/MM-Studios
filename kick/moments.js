@@ -472,13 +472,24 @@
   // ---- value: a goal's chance from a spot, and the threat of having the ball there ----
   // ---- the chance models. Each option kind has a logistic model over plain features (no log, so it replays bit for bit).
   // The weights are fitted by kick/calib.js against the sim's own outcomes (and later against real event data in the same schema).
-  /*CAL*/const CAL = {"ground":[-1.6558,2.295,1.0896,-0.394,0.3068,0.9996],"air":[6.4155,2.6112,-2.7489,-2.1554,-2.0918,-2.3747],"carry":[-3.92,3.0601,2.2714,-0.2328],"shot":[-8.639,-1.6537,1.2726,7.7166,-0.2935]};/*CAL*/
+  /*CAL*/const CAL = {"ground":[-1.6558,2.295,1.0896,-0.394,0.3068,0.9996],"air":[6.4155,2.6112,-2.7489,-2.1554,-2.0918,-2.3747],"carry":[-3.92,3.0601,2.2714,-0.2328],"shot":[-8.639,-1.6537,1.2726,7.7166,-0.2935],"shotfit":[-2.4389,-1.6732,1.9757,0.1133,0.4756,0.6799]};/*CAL*/
   const sig = z => 1 / (1 + mexp(-z)), dot = (w, f) => { let z = 0; for (let i = 0; i < w.length; i++) z += w[i] * f[i]; return z; };
   const FEAT = {
     pass: (raw, d, pres, bs) => [1, raw, raw * raw, d / 20, pres, bs],
     carry: (raw, dn, dp) => [1, raw, dn / 5 > 2 ? 2 : dn / 5, dp / 5 > 2 ? 2 : dp / 5],
     shot: (d, ang, raw, kx) => [1, d / 20, ang, raw, kx / 3] };
   const chance = (kind, f) => sig(dot(CAL[kind], f));
+  /* layer 'shotfit': chance of a shot uses distance, the inverse of distance (so close range rises steeply), the goal mouth angle,
+     the lane to goal and how near the nearest man is, fitted to human-spread shots from bot states (step 4, seeds 1 to 3200) */
+  function shotFeat(S, B, raw) {
+    const d = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / d, 0, 1), kx = Math.abs((S.K[0] - B[0] * .9 / d));
+    if (!LY.shotfit) return FEAT.shot(d, ang, raw, kx);
+    const gA = Math.abs(Math.atan2(3.66 - B[0], -B[1]) - Math.atan2(-3.66 - B[0], -B[1]));
+    let dn = 1e9; for (const q of S.D) { const e = hyp(q[0] - B[0], q[1] - B[1]); if (e < dn) dn = e; }
+    return [1, d / 20, 10 / (d + 5), gA, raw, (dn > 8 ? 8 : dn) / 8];
+  }
+  function shotP(S, B, raw) { const d = hyp(B[0], B[1]) || .1, f = shotFeat(S, B, raw); return { f, p: bval('shot', chance(LY.shotfit ? 'shotfit' : 'shot', f), d / 30), d }; }
+
   function xG(p) { const d = hyp(p[0], p[1]) || .1, ang = clamp(-p[1] / d * 1.1, .12, 1); return ang / (1 + mexp(0.17 * d - 1.1)); }
   function xT(p) { const d = hyp(p[0], p[1]), g = xG(p) * .95, t = 0.004 + 0.11 * mexp(-d / 16); return g > t ? g : t; }
   const dP = (M, j) => (M.DP && M.DP[j]) || { vmax: M.vdef + 2.5, a0: 9.6, react: M.react }, gripOf = M => (M.wet ? PH.SURF.wet : PH.SURF.dry);
@@ -511,8 +522,8 @@
     { const gl = hyp(B[0], B[1]) || 1, cx = -B[0] / gl * .35, cz = 1, cl = hyp(cx, cz), tgt = [B[0] + cx / cl * 6, B[1] + cz / cl * 6]; if (tgt[1] > -1) tgt[1] = -1;
       const raw = lane(S, B, tgt, 4.5, M, false); let dn = 1e9, dp = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dp) dp = b; }
       const f = FEAT.carry(raw, dn, dp), p = chance('carry', f); out.push({ id: 'carry', kind: 'carry', label: 'the carry', target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
-    if (hyp(B[0], B[1]) < 35) { const d = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / d, 0, 1), raw = lane(S, B, [0, 0], 24, M, false), f = FEAT.shot(d, ang, raw, Math.abs(S.K[0] - B[0] * .9 / (d || 1))), p = bval('shot', chance('shot', f), d / 30);
-      const aim = S.K[0] - B[0] * .9 / d > 0 ? -2.7 : 2.7; out.push({ id: 'shot', kind: 'shot', label: 'the shot', target: [aim, 0], p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
+    if (hyp(B[0], B[1]) < 35) { const d = hyp(B[0], B[1]) || .1, raw = lane(S, B, [0, 0], 24, M, false), q = shotP(S, B, raw);
+      const aim = S.K[0] - B[0] * .9 / d > 0 ? -2.7 : 2.7; out.push({ id: 'shot', kind: 'shot', label: 'the shot', target: [aim, 0], p: cm(q.p), f: q.f, value: Math.round(q.p * 10000) / 10000 }); }
     if (M.eleven && LY.buildup) buildUp(M, S, B, h, out);
     let best = null; for (const o of out) if (!best || o.value > best.value) best = o; return { S, B, h, T, list: out, best }; }
   /* layer 'buildup': in its own half an Eleven side values ground and men beaten, not only the threat at the target (the threat map is nearly flat
@@ -538,8 +549,8 @@
   const GKV = .7;
   function valueAt(M, T, ev, h, tgt, o = {}) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i)); S._ev = ev;
     const d = hyp(tgt[0] - B[0], tgt[1] - B[1]), base = { id: 'free', target: [cm(tgt[0]), cm(tgt[1])], mine: true };
-    if (tgt[1] > -0.6 && Math.abs(tgt[0]) < 5 && hyp(B[0], B[1]) < 40) { const gd = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / gd, 0, 1), raw = lane(S, B, [tgt[0], 0], 24, M, false), f = FEAT.shot(gd, ang, raw, Math.abs(S.K[0] - tgt[0])), p = bval('shot', chance('shot', f), gd / 30);
-      return Object.assign(base, { kind: 'shot', label: 'the shot', p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
+    if (tgt[1] > -0.6 && Math.abs(tgt[0]) < 5 && hyp(B[0], B[1]) < 40) { const raw = lane(S, B, [tgt[0], 0], 24, M, false), q = shotP(S, B, raw);
+      return Object.assign(base, { kind: 'shot', label: 'the shot', p: cm(q.p), f: q.f, value: Math.round(q.p * 10000) / 10000 }); }
     if (d < 6.5 || !inPitch(tgt)) { if (!inPitch(tgt)) return Object.assign(base, { kind: 'out', label: 'out of play', p: 0, value: 0 });
       const raw = lane(S, B, tgt, 4.5, M, false); let dn = 1e9, dq = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dq) dq = b; }
       const f = FEAT.carry(raw, dn, dq), p = chance('carry', f); return Object.assign(base, { kind: 'carry', label: d < 3 ? 'a set up touch' : 'the carry', p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }

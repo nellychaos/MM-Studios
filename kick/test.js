@@ -434,7 +434,7 @@ LYback();
   ok(LY.set('-press').indexOf('press') < 0 && LY.F.shadow && !LY.F.press && !LY.F.live, 'layers: ?layers=-press turns only that layer off');
   ok(LY.set('calm,press,gap').length === 2 && LY.F.press && LY.F.gap && !LY.F.shadow, 'layers: calm then named switches');
   ok(LY.set('nonsense, press').indexOf('press') >= 0 && LY.set('all,-live').indexOf('live') < 0, 'layers: unknown names and all minus live');
-  ok(LY.NAMES.length === 18 && LY.LIST.every(x => x[1] && x[2] && !/[\u2013\u2014!]|--/.test(x[1] + x[2])), 'layers: every switch has a plain label and a line (no dashes, no exclamation marks)');
+  ok(LY.NAMES.length === 22 && LY.LIST.every(x => x[1] && x[2] && !/[\u2013\u2014!]|--/.test(x[1] + x[2])), 'layers: every switch has a plain label and a line (no dashes, no exclamation marks)');
   LY.set('calm,press,gap'); ok(G.OPT.pair && G.OPT.onPass && G.OPT.gap && !G.OPT.shadow, 'layers: the M5 switches read the central config'); G.OPT.shadow = true; ok(LY.F.shadow, 'layers: and write it');
   LY.set('calm'); { const M = G.make(9, .5), { r } = RU.bot(M); ok(!r.ev.some(e => e.kind === 'hold' && e.v) && !r.ev.some(e => e.steer), 'layers: calm holds carry no coast and no steer'); }
   { LY.set('calm'); const a = G.make(14), ra = RU.play(a, []), A = G.stateAt(a, 2.5, ra.ev); LY.set('all,-move'); const b = G.make(14), rb = RU.play(b, []), B = G.stateAt(b, 2.5, rb.ev); LY.set('calm');

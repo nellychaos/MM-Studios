@@ -159,6 +159,14 @@
   function patient(E) { const b = E.best; if (!b) return b;
     if (!LY.shotsel) { if (b.kind !== 'shot' || b.p >= .15) return b; let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .7 && !q.offside && (!alt || q.value > alt.value)) alt = q; return alt || b; }
     if (b.kind === 'shot') { const d = hyp(E.B[0], E.B[1]);
+      /* layer 'shotfit': a gilt edged chance is taken; a half chance in the box can still be a pass; from the edge of the box he shoots
+         unless a very sure pass is on, so the range mix keeps goals per shot and the save mix in band and shot volume near 35 */
+      if (LY.shotfit) {
+        if (b.p >= .30) return b;
+        if (d <= 16 && b.p < .28) { let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .75 && !q.offside && (!alt || q.value > alt.value)) alt = q;
+          if (alt && alt.value > b.value * .25) return alt; }
+        if (d > 16 && d <= 26 && b.p >= .045) { let alt = null; for (const q of E.list) if (q.kind !== 'shot' && q.p > .85 && !q.offside && (!alt || q.value > alt.value)) alt = q;
+          if (!alt) return b; return alt; } }
       /* selection-only distance preference (do not change option value: make/real depends on it) */
       const distNeed = d > 24 ? .22 : d > 20 ? .16 : d > 17 ? .13 : .11;
       if (b.p < distNeed || (d > 18 && b.p < .18)) {

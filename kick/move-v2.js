@@ -7,7 +7,9 @@
   const PH = typeof module !== 'undefined' ? require('./physics.js') : root.KickPhys;
   const SIM = typeof module !== 'undefined' ? require('./sim.js') : root.KickSim;
   const LY = typeof module !== 'undefined' ? require('./layers.js') : (root.KickLayers || { F: {} });
-  const DT = 1 / 60, BALL_SUB = 2, REACH = 0.95, CATCH = 8.5, HOLD = 0.45;
+  const DT = 1 / 60, BALL_SUB = 2, REACH = 0.95, CATCH = 8.5, HOLD0 = 0.45, HOLD_S = 0.25;
+  function HOLD() { return (LY.F && LY.F.strike) ? HOLD_S : HOLD0; }
+  function tTune(s) { return (LY.F && LY.F.clocktune && LY.F.clock) ? s * RX() : s; }
   const TIER = { jog: 4.2, run: 6.4, sprint: 0 };
   const hyp = (x, z) => Math.sqrt(x * x + z * z), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
   const cm = v => Math.round(v * 100) / 100;
@@ -46,7 +48,7 @@
       Ag.role = d.role || (d.row === 0 ? 'CB' : 'CM'); Ag.i = j; Ag.side = 'D'; Ag.row = d.row; Ag.ox = d.ox; Ag.oz = d.oz; Ag.recover = d.recover;
       return Ag;
     });
-    const h = M.carrier, H = A[h], bx = H.p[0], bz = H.p[1] + HOLD;
+    const h = M.carrier, H = A[h], bx = H.p[0], bz = H.p[1] + HOLD();
     const ball = SIM.launch([bx, bz], 0, 0, 0, 0, 0, !!M.wet); ball.v = [0, 0, 0]; ball.w = [0, 0, 0]; ball.rest = true;
     const K = PH.agent(0, 0, (M.KP && (M.KP.prof || M.KP)) || PH.AVG, { h: [0, -1] });
     if (M.K) { K.p = [M.K.x || 0, M.K.z || 0]; } else { K.p = [0, -2]; }
@@ -532,7 +534,7 @@
     if (W.held && W.h >= 0 && !W.carry) {
       /* in control: ease the ball toward a hold just ahead of his feet, never pop it there in one step */
       const H = W.A[W.h], hx = H.h[0], hz = H.h[1], sp = hyp(H.v[0], H.v[1]);
-      const px = H.p[0] + hx * HOLD, pz = H.p[1] + hz * HOLD;
+      const px = H.p[0] + hx * HOLD(), pz = H.p[1] + hz * HOLD();
       const k = 0.45;
       if (W._heldH !== W.h) { W._heldH = W.h; W._heldAt = W.t; }
       if (ph('receive')) { /* the ball goes where he goes; the first touch's leftover pace runs it on a little; he brings it to his feet at
@@ -540,7 +542,7 @@
         const r = W._res || [0, 0]; W.ball.p[0] += (H.v[0] + r[0]) * DT; W.ball.p[2] += (H.v[1] + r[1]) * DT; W._res = [r[0] * RESD, r[1] * RESD];
         let ux = W.ball.p[0] - H.p[0], uz = W.ball.p[2] - H.p[1], ul = hyp(ux, uz);
         if (ul > 1e-6) { ux = ux / ul + hx * 0.35; uz = uz / ul + hz * 0.35; ul = hyp(ux, uz) || 1; ux /= ul; uz /= ul; } else { ux = hx; uz = hz; }
-        const qx = H.p[0] + ux * HOLD, qz = H.p[1] + uz * HOLD;
+        const qx = H.p[0] + ux * HOLD(), qz = H.p[1] + uz * HOLD();
         const ex = qx - W.ball.p[0], ez = qz - W.ball.p[2], e = hyp(ex, ez), mv = Math.min(e * k, TOUCHV * DT), f = e > 1e-9 ? mv / e : 0;
         W.ball.p[0] += ex * f; W.ball.p[2] += ez * f; }
       else if (LY.F && LY.F.space) { /* he takes the ball in: it rolls to his feet at his own pace plus GATHER m/s, never in one jump from the edge of his reach */
@@ -814,7 +816,7 @@
       const rvx0 = b.v[0] - d.v[0], rvz0 = b.v[2] - d.v[1], rel0 = Math.sqrt(rvx0 * rvx0 + rvz0 * rvz0 + b.v[1] * b.v[1]);
       if (!body && fr > POKE) { const h3 = PH.hash((HS + j * 15485863 + Math.round(now * 120) * 13 + 11) >>> 0); if (h3 > (1 - fr) / (1 - POKE) * clamp((25 - rel0) / 15, 0.2, 1)) continue; } /* and less often the faster it comes */
       const C = CTRL * (inter / 0.78) * hk * (1.15 - 0.45 * fr) * (0.8 + 0.4 * hh);
-      d.cd = now + DCD;
+      d.cd = now + tTune(DCD);
       const how = fr > 0.75 ? 'stretch' : height > 1.5 ? 'head' : height > 0.95 ? 'chest' : height > 0.5 ? 'knee' : body ? 'block' : 'foot';
       if (rel < C && (fr < POKE || body || rel < PSLOW)) { W.end = 'lost'; W.held = false; W.h = -1; W.event = { kind: 'won', at: q.slice(), by: j, how, phys: 1 }; return true; }
       /* off him: reflect the part coming at his body, lose energy, a hashed sideways spin */
@@ -949,7 +951,7 @@
     /* layer 'phys': the ball is struck in front of him, HOLD along the line of the ball (where his foot meets it), not from the middle of his
        body; on the line itself, so the aim is the same, and the ball, already at his feet, does not jump back into him at the strike */
     let sf = from;
-    if (ph('receive') && pts) { const ux = pts[0] - from[0], uz = pts[1] - from[1], ul = hyp(ux, uz); if (ul > 1) sf = [from[0] + ux / ul * HOLD, from[1] + uz / ul * HOLD]; }
+    if (ph('receive') && pts) { const ux = pts[0] - from[0], uz = pts[1] - from[1], ul = hyp(ux, uz); if (ul > 1) sf = [from[0] + ux / ul * HOLD(), from[1] + uz / ul * HOLD()]; }
     const S = SIM.strike([sf[0], sf[1]], L, M.wind || [0, 0], !!M.wet, feet.short);
     if (S) applyStrikeError(S, W, M, sf, AL && AL.type);
     if (!S) {
@@ -1163,10 +1165,10 @@
   /* layer 'phys' receive: RUNON the most run he keeps through a touch, STOPA how hard he brakes after it, TOUCHV the speed he moves the ball
      to his feet at, RESD the per tick decay of the touch's leftover pace; settled once the ball is in and he is under SETTLE m/s, or SETTLE_T */
   const RUNON = 6, STOPA = 7, TOUCHV = 3.5, RESD = 0.86, SETTLE = 3, SETTLE_T = 0.45;
-  function gathered(W) { if (!(LY.F && LY.F.space) || W.h < 0) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD, pz = H.p[1] + H.h[1] * HOLD;
-    return hyp(W.ball.p[0] - px, W.ball.p[2] - pz) < GATHERED || W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t) >= GATHER_T; }
-  function calm(W) { if (!ph('receive') || W.h < 0 || !W.held) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD, pz = H.p[1] + H.h[1] * HOLD, T = W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t);
-    return (hyp(W.ball.p[0] - px, W.ball.p[2] - pz) < GATHERED && hyp(H.v[0], H.v[1]) < SETTLE) || T >= SETTLE_T; }
+  function gathered(W) { if (!(LY.F && LY.F.space) || W.h < 0) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD(), pz = H.p[1] + H.h[1] * HOLD();
+    return hyp(W.ball.p[0] - px, W.ball.p[2] - pz) < GATHERED || W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t) >= tTune(GATHER_T); }
+  function calm(W) { if (!ph('receive') || W.h < 0 || !W.held) return true; const H = W.A[W.h], px = H.p[0] + H.h[0] * HOLD(), pz = H.p[1] + H.h[1] * HOLD(), T = W.t - (W._heldH === W.h && W._heldAt != null ? W._heldAt : W.t);
+    return (hyp(W.ball.p[0] - px, W.ball.p[2] - pz) < GATHERED && hyp(H.v[0], H.v[1]) < SETTLE) || T >= tTune(SETTLE_T); }
   function settled(W) { const P = W._pend; if (!P || W.end) return true; return P.carry ? !W.carry || W.t - P.tKick >= CARRY : (W.held && gathered(W) && calm(W)) || W.t - P.tKick >= FLIGHT; }
   function finish(W, M) {
     const P = W._pend; if (!P) return { end: W.end || null }; W._pend = null;

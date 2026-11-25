@@ -89,9 +89,9 @@ function move(p, x, z, tx, tz, dt, opts) { /* render follow: a critically damped
   /* render follow on the offset from the model (critically damped, omega 10; 16 with layer 'phys', where the sim itself is smooth, so the drawing trails it less): velocity stays continuous through a kink, so a run or dribble
      start blends over about 0.2 s and a receiver bleeds his arrival speed over about 0.4 s instead of freezing; no lag at steady pace */
   if (opts && opts.snap) { p.fp = [x, z]; p.gp = [x, z]; p.fv = [0, 0]; p.rp = [x, z]; } /* the clock stands: drawn exactly where the sim has him */
-  else if (dt > 0 && dt < .1 && p.fp && Math.hypot(x - p.fp[0], z - p.fp[1]) < 6) { const w = LYR.F.phys ? 16 : 10, e = Math.exp(-w * dt); for (let k = 0; k < 2; k++) { const g = k ? z : x, mv = (g - p.gp[k]) / dt, o = p.fp[k] - p.gp[k], ov = p.fv[k] - mv, t = (ov + w * o) * dt, no = (o + t) * e, nv = (ov - w * t) * e; p.gp[k] = g; p.fp[k] = g + no; p.fv[k] = mv + nv; } x = p.fp[0]; z = p.fp[1]; } else { p.fp = [x, z]; p.gp = [x, z]; p.fv = [0, 0]; }
-  /* never faster than a body: if the model jumps (a re-read aim moves a run), the drawn man closes the gap at up to 11 m/s instead of warping */
-  if (dt > 0 && p.rp && Math.hypot(x - p.rp[0], z - p.rp[1]) < 6) { const ex = x - p.rp[0], ez = z - p.rp[1], d = Math.hypot(ex, ez), mx = 11 * dt; if (d > mx) { x = p.rp[0] + ex * mx / d; z = p.rp[1] + ez * mx / d; } } p.rp = [x, z];
+  else if (dt > 0 && dt < (LYR.F.follow ? .25 : .1) && p.fp && Math.hypot(x - p.fp[0], z - p.fp[1]) < 6) { const dtc = dt > .1 ? .1 : dt, w = LYR.F.phys ? 16 : 10, e = Math.exp(-w * dtc); for (let k = 0; k < 2; k++) { const g = k ? z : x, mv = (g - p.gp[k]) / dtc, o = p.fp[k] - p.gp[k], ov = p.fv[k] - mv, t = (ov + w * o) * dtc, no = (o + t) * e, nv = (ov - w * t) * e; p.gp[k] = g; p.fp[k] = g + no; p.fv[k] = mv + nv; } x = p.fp[0]; z = p.fp[1]; } else { p.fp = [x, z]; p.gp = [x, z]; p.fv = [0, 0]; }
+  /* never faster than a body: if the model jumps (a re-read aim moves a run), the drawn man closes the gap at up to 11 m/s instead of warping; layer 'follow' allows 16 on a slow frame so he keeps up with several ticks of real movement */
+  if (dt > 0 && p.rp && Math.hypot(x - p.rp[0], z - p.rp[1]) < 6) { const ex = x - p.rp[0], ez = z - p.rp[1], d = Math.hypot(ex, ez), mx = (LYR.F.follow ? 16 : 11) * dt; if (d > mx) { x = p.rp[0] + ex * mx / d; z = p.rp[1] + ez * mx / d; } } p.rp = [x, z];
   const o = p.root.position, dx = x - o.x, dz = z - o.z, raw = dt > 0 ? Math.hypot(dx, dz) / dt : 0; p.sp = p.sp == null ? raw : p.sp + (raw - p.sp) * Math.min(1, dt * 6); const sp = (opts && opts.sp != null) ? (p.msp = (p.msp == null ? opts.sp : p.msp + (opts.sp - p.msp) * Math.min(1, Math.max(dt, 0) * 8)), (dt > 0 ? p.sp : p.msp)) : p.sp;
   /* lean from the body's acceleration (KickPhys.lean's rule on the rendered motion): forward into a start, back into a stop, inward in a turn */
   if (dt > 0) { const vx = dx / dt, vz = dz / dt; if (p.pv && raw < 15) { const ax = (vx - p.pv[0]) / dt, az = (vz - p.pv[1]) / dt; p.ac = p.ac || [0, 0]; p.ac[0] += (ax - p.ac[0]) * Math.min(1, dt * 5); p.ac[1] += (az - p.ac[1]) * Math.min(1, dt * 5); } p.pv = [vx, vz];
@@ -164,7 +164,7 @@ function frameCam(snap, ex, eo = {}) { const S = ST.S, b = S.ball, tall = innerH
   if (wing > 0) { const box = new THREE.Vector3(Math.max(-16, Math.min(16, b[0] * (1 - .55 * wing))), 0, Math.min(-2, b[1] + 8 + 10 * wing)); c.lerp(box, .35 + .35 * wing); }
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(ang), Math.sin(ang), -Math.cos(yaw) * Math.cos(ang)), probe = cam.clone(); let d = CT.d0 || (el ? (tall ? 20 : 16) : (tall ? 13 : 9)), pos = new THREE.Vector3();
   const put = () => { pos.copy(c).addScaledVector(dir, d); probe.position.copy(pos); probe.lookAt(c); probe.updateMatrixWorld(); };
-  for (; d < (aw ? (tall ? 34 : 60) : ex ? 95 : CT.dmax || (el ? (tall ? 46 : 70) : (tall ? 26 : 95))); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return (aw ? Math.abs(v.x) < .86 && v.y > -.55 && v.y < .78 : ex ? Math.abs(v.x) < .72 && v.y > -.35 && v.y < .7 : Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82); })) break; }
+  for (; d < (aw ? (tall ? 34 : 60) : ex ? 95 : CT.dmax || (el ? (tall ? 46 : 70) : (tall ? 26 : 95))); d += 1) { put(); if (V.every(p => { const v = p.clone().project(probe); return (aw ? Math.abs(v.x) < .86 && v.y > -.55 && v.y < .78 : ex ? Math.abs(v.x) < (LYR.F.follow ? .84 : .72) && v.y > (LYR.F.follow ? -.5 : -.35) && v.y < (LYR.F.follow ? .8 : .7) : Math.abs(v.x) < (CT.xb || (tall ? 1.4 : .9)) && v.y > -.8 && v.y < .82); })) break; }
   if (!aw && !ex && (ST.pull || 1) > 1) { d *= ST.pull; put(); } /* later touches sit a little wider */
   if (pos.y < 4) pos.y = 4; /* never inside the players */
   if (!snap && CAM.to && pos.distanceTo(CAM.to.pos) < .4 && c.distanceTo(CAM.to.tgt) < .4) { lod(); return; } /* hysteresis: no jitter from tiny reframes */
@@ -239,8 +239,12 @@ function liveV2(dt, raw) {
   poseV2(dt, null, 0); plantAll(); camLive(dt);
 }
 /* in flight the view keeps the ball and where it is going on screen, reframed a few times a second on the spring */
-function camFlight(dt) { followT -= dt; if (followT > 0) return; followT = .25; const W = ST.W, B = ST.S && ST.S.ball; if (!W || !B) return;
-  const ex = [B.slice()]; if (W._land && !W.held) ex.push(W._land.slice()); else if (W.carry) ex.push(W.carry.slice()); frameCam(false, ex); }
+function camFlight(dt) { const W = ST.W, B = ST.S && ST.S.ball; if (!W || !B) return;
+  const fol = !!(LYR.F && LYR.F.follow); followT -= dt;
+  let edge = false; if (fol) { const v = new THREE.Vector3(B[0], 0.2, B[1]).project(cam); edge = Math.abs(v.x) > 0.82 || Math.abs(v.y) > 0.82; }
+  if (followT > 0 && !edge) return; followT = fol ? .08 : .25;
+  const ex = [B.slice()]; if (fol && W.ball && !W.held) { const vx = W.ball.v[0], vz = W.ball.v[2], sp = Math.hypot(vx, vz); if (sp > 2) ex.push([B[0] + vx * 0.45, B[1] + vz * 0.45]); }
+  if (W._land && !W.held) ex.push(W._land.slice()); else if (W.carry) ex.push(W.carry.slice()); frameCam(false, ex); }
 function submitV2(line, lead = 0) {
   const MV = window.KickMove, W = ST.W; if (!canAim()) { ST.plan = null; planUI(); return; }
   ST.plan = null; ST.frozen = false; ST.waitTo = null; ST.rate = 1; $('plan').classList.remove('on'); tip('');
@@ -513,7 +517,7 @@ $('share').onclick = async () => { const txt = shareText(ST.rec); try { if (navi
 // ---- the live clock: default is fully frozen until release; ?layers=live is the hybrid (frozen to choose, 10% once the aim is held, 100% on release) ----
 /* the opening scan: the camera pulls out over the carrier, his mates and the threats, then it settles on the action */
 const SCAN = 1.3, HOLD_RATE = (LYR && LYR.TIME && LYR.TIME.hold) || .1; let followT = 0;
-function camLive(dt) { followT -= dt; if (followT > 0) return; followT = .3; if (ST.peek) frameCam(false, null, { wide: true }); else if (ST.scan < SCAN) frameCam(false, null, { over: true }); else frameCam(false); }
+function camLive(dt) { followT -= dt; if (followT > 0) return; followT = (LYR.F && LYR.F.follow) ? .16 : .3; if (ST.peek) frameCam(false, null, { wide: true }); else if (ST.scan < SCAN) frameCam(false, null, { over: true }); else frameCam(false); }
 function liveRate(aiming) { return (LYR && LYR.rate) ? LYR.rate({ live: !!LYR.F.live, aiming, validAim: !!(aiming && aimNow()), typeLock: !!ST.typeLock, released: false }) : (LYR.F.live ? HOLD_RATE : 0); }
 /* default: the clock stands until he releases (then the plan bar, then Go at full speed). live/tenth: frozen while he picks a type and lines up;
    once a valid aim is held, time runs at a tenth so he can see the press; switching type freezes again until he sets the new line; release is full speed.
