@@ -381,7 +381,7 @@
     }
     if (LY.F && LY.F.mark) markUp(W, B, want, line);
     W.D.forEach((d, j) => {
-      if (!W.held && W._PP && !(ph('defend') && (W.ft || 0) < ((d.P && d.P.react) || 0.25) * RX() + DREAD)) { /* layer 'phys': he reads the pass before he goes for it */
+      if (!W.held && W._PP && !(ph('defend') && (W.ft || 0) < (((d.P && d.P.react) || 0.25) + DREAD) * RX())) { /* layer 'phys': he reads the pass before he goes for it */
         const env = envOf(M), hit = interceptOf(d, W._PP, env, (d.P && d.P.inter) || 0.75, 3, W.ft || 0);
         if (hit) {
           const ox = (d.ox != null ? d.ox : (M.D[j] && M.D[j].ox) || d.p[0]), oz0 = d.p[1];
@@ -397,7 +397,8 @@
   /* layer 'mark': zonal marking with a man in it. Each free defender picks up the most dangerous attacker inside MKX.R of his own slot
      (greedy by distance, one man each, never the carrier) and takes a spot goal side of where that man is going, MKX.GAP towards goal.
      A back four man keeps the line unless his man is already goal side of it, then he drops with him (a run in behind is tracked, not let go). */
-  const MKX = { R: 10, GAP: 1.2, LEAD: 0.45, W: 0.75, WB: 0.6, ZONE: -48 };
+  const MKX = { R: 12, GAP: 0.9, LEAD: 0.45, W: 0.9, WB: 0.8, ZONE: -48 };
+  if (typeof process !== 'undefined' && process.env && process.env.KMX) Object.assign(MKX, JSON.parse(process.env.KMX)); /* TEMP tuning hook */
   function markUp(W, B, want, line) {
     const pairs = [];
     W.A.forEach((a, i) => { if (i === W.h || a.role === 'GK' || a.p[1] < MKX.ZONE) return;

@@ -506,23 +506,27 @@
       let dp = 1e9; S.D.forEach((p, jj) => { const e = hyp(p[0] - tgt[0], p[1] - tgt[1]) - defReach(M, S, jj, tgt, tt) * .5; if (e < dp) dp = e; }); const pres = clamp(1 - (dp - 1) / 7, 0, 1);
       const nx = hasHold.has(j) ? [0, 0] : runPos(M, j, T + tt + .2), vx = nx[0] - tgt[0], vz = nx[1] - tgt[1], vl = hyp(vx, vz), gl = hyp(tgt[0], tgt[1]) || 1;
       const f = vl > .2 ? (-tgt[0] * vx - tgt[1] * vz) / (gl * vl) : ((B[0] - tgt[0]) * -tgt[0] + (B[1] - tgt[1]) * -tgt[1]) / (gl * (hyp(B[0] - tgt[0], B[1] - tgt[1]) || 1)), bs = .72 + .28 * (f + 1) / 2;
-      const off = offside(S, j, B), raw = air ? sa / (.86 - da * .003) : sg / (.97 - dg * .003), fx = FEAT.pass(raw, d, pres, bs), p = chance(air ? 'air' : 'ground', fx);
+      const off = offside(S, j, B), raw = air ? sa / (.86 - da * .003) : sg / (.97 - dg * .003), fx = FEAT.pass(raw, d, pres, bs), p = bval(air ? 'air' : 'gr', chance(air ? 'air' : 'ground', fx), d / 30);
       out.push({ id: 'p' + j, kind: 'pass', to: j, role: M.A[j].role, run: M.A[j].run.type, label: label(M, S, B, j, tgt, air), air, target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f: fx, offside: off, value: off ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * bs * (M.A[j].role === 'GK' ? GKV : 1) * 10000) / 10000 }); }
     { const gl = hyp(B[0], B[1]) || 1, cx = -B[0] / gl * .35, cz = 1, cl = hyp(cx, cz), tgt = [B[0] + cx / cl * 6, B[1] + cz / cl * 6]; if (tgt[1] > -1) tgt[1] = -1;
       const raw = lane(S, B, tgt, 4.5, M, false); let dn = 1e9, dp = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dp) dp = b; }
       const f = FEAT.carry(raw, dn, dp), p = chance('carry', f); out.push({ id: 'carry', kind: 'carry', label: 'the carry', target: [cm(tgt[0]), cm(tgt[1])], p: cm(p), f, value: Math.round(p * xT(tgt) * .95 * 10000) / 10000 }); }
-    if (hyp(B[0], B[1]) < 35) { const d = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / d, 0, 1), raw = lane(S, B, [0, 0], 24, M, false), f = FEAT.shot(d, ang, raw, Math.abs(S.K[0] - B[0] * .9 / (d || 1))), p = chance('shot', f);
+    if (hyp(B[0], B[1]) < 35) { const d = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / d, 0, 1), raw = lane(S, B, [0, 0], 24, M, false), f = FEAT.shot(d, ang, raw, Math.abs(S.K[0] - B[0] * .9 / (d || 1))), p = bval('shot', chance('shot', f), d / 30);
       const aim = S.K[0] - B[0] * .9 / d > 0 ? -2.7 : 2.7; out.push({ id: 'shot', kind: 'shot', label: 'the shot', target: [aim, 0], p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
     let best = null; for (const o of out) if (!best || o.value > best.value) best = o; return { S, B, h, T, list: out, best }; }
   // ---- pro mode: the value of any ball, not only the listed ones. tgt is where the ball is meant to end up, o.air for a lofted ball or a dink ----
   // The receiver is whoever wins the race to the spot (a run picked up on the move), against the nearest defender's race and the lane on the way.
   // PCAL: fitted against the sim with receivers reading the ball (node /tmp/vfit.js style check, 400 seeds, about 7000 balls, ECE .04)
+  /* layer 'botval': the listed chances were fitted to the old touch model. Under the physical game they are re-read through a logistic map
+     fitted to what the sim does with each listed ball (step3 calib, bot states over 300 seeds): p' = sig(a * logit(p) + b * length / 30 + c) */
+  const BVX = { gr: [0.384, -0.971, 1.259], air: [0.312, 0.798, -0.651], shot: [1, 0, 0] }; /* shot: already calibrated (0.064 listed vs 0.065 in the sim), kept */
+  function bval(k, p, x) { if (!LY.botval) return p; const w = BVX[k]; if (!w) return p; p = clamp(p, 1e-3, 1 - 1e-3); const z = w[0] * Math.log(p / (1 - p)) + w[1] * x + w[2]; return cm(1 / (1 + Math.exp(-z))); }
   const PCAL = { a: .55, b: .2 }, pcal = p => { p = clamp(p, 1e-4, 1 - 1e-4); return 1 / (1 + Math.exp(-(PCAL.a * Math.log(p / (1 - p)) + PCAL.b))); };
   /* a ball back to our keeper is a reset: it keeps the ball but gives up the ground and the move, so it is worth less than its threat alone */
   const GKV = .7;
   function valueAt(M, T, ev, h, tgt, o = {}) { ev = ev || start(M); h = h == null ? M.carrier : h; const S = stateAt(M, T, ev), B = S.A[h], hasHold = new Set(ev.filter(e => e.i != null).map(e => e.i)); S._ev = ev;
     const d = hyp(tgt[0] - B[0], tgt[1] - B[1]), base = { id: 'free', target: [cm(tgt[0]), cm(tgt[1])], mine: true };
-    if (tgt[1] > -0.6 && Math.abs(tgt[0]) < 5 && hyp(B[0], B[1]) < 40) { const gd = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / gd, 0, 1), raw = lane(S, B, [tgt[0], 0], 24, M, false), f = FEAT.shot(gd, ang, raw, Math.abs(S.K[0] - tgt[0])), p = chance('shot', f);
+    if (tgt[1] > -0.6 && Math.abs(tgt[0]) < 5 && hyp(B[0], B[1]) < 40) { const gd = hyp(B[0], B[1]) || .1, ang = clamp(-B[1] / gd, 0, 1), raw = lane(S, B, [tgt[0], 0], 24, M, false), f = FEAT.shot(gd, ang, raw, Math.abs(S.K[0] - tgt[0])), p = bval('shot', chance('shot', f), gd / 30);
       return Object.assign(base, { kind: 'shot', label: 'the shot', p: cm(p), f, value: Math.round(p * 10000) / 10000 }); }
     if (d < 6.5 || !inPitch(tgt)) { if (!inPitch(tgt)) return Object.assign(base, { kind: 'out', label: 'out of play', p: 0, value: 0 });
       const raw = lane(S, B, tgt, 4.5, M, false); let dn = 1e9, dq = 1e9; for (const q of S.D) { const a = hyp(q[0] - B[0], q[1] - B[1]), b = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (a < dn) dn = a; if (b < dq) dq = b; }
@@ -531,7 +535,7 @@
     let j = -1, tm = 1e9; for (let i = 0; i < M.A.length; i++) { if (i === h) continue; const q = hasHold.has(i) ? S.A[i] : (M.eleven ? runAt(M, ev, i, T + tt) : runPos(M, i, T + tt)), qv = hasHold.has(i) ? [0, 0] : (M.eleven ? velAt(M, ev, i, T + tt) : runVel(M, i, T + tt)), e = hyp(q[0] - tgt[0], q[1] - tgt[1]), t = e < .8 ? 0 : PH.reachTime(Object.assign({}, (M.AP && M.AP[i]) || PH.AVG, { react: .15 }), q, qv, tgt, .8, gripOf(M)); if (t < tm) { tm = t; j = i; } }
     let td = 1e9, dp = 1e9; S.D.concat([S.K]).forEach((q, jj) => { const e = hyp(q[0] - tgt[0], q[1] - tgt[1]); if (e < dp) dp = e; const t = jj < S.D.length ? PH.reachTime(dP(M, jj), q, S.Dv[jj], tgt, .8, gripOf(M)) : (e > .8 ? e - .8 : 0) / 6 + M.react; if (t < td) td = t; });
     const arrive = tm > tt ? tm : tt, pa = sig(2.2 * (td - arrive) + 1) * sig(3 * (tt + .6 - tm)), pres = clamp(1 - (dp - 3.2 * tt - 1) / 7, 0, 1);
-    const raw = lane(S, B, tgt, d / tt, M, air), f = FEAT.pass(raw, d, pres, .86), p = pcal(chance(air ? 'air' : 'ground', f) * pa), off = j >= 0 && offside(S, j, B);
+    const raw = lane(S, B, tgt, d / tt, M, air), f = FEAT.pass(raw, d, pres, .86), p = bval(air ? 'air' : 'gr', pcal(chance(air ? 'air' : 'ground', f) * pa), d / 30), off = j >= 0 && offside(S, j, B);
     return Object.assign(base, { kind: 'pass', to: j, air, label: j >= 0 ? label(M, S, B, j, tgt, air) + (tm > .5 ? ' into space' : '') : 'a ball to nobody', p: cm(p), f, offside: off, value: off || j < 0 ? 0 : Math.round(p * xT(tgt) * (1 - .3 * pres) * .86 * (M.A[j].role === 'GK' ? GKV : 1) * 10000) / 10000 }); }
   // every ball the search tries, best first: a ring of spots around the ball, on the ground and in the air (rules.js checks the top ones in the sim)
   function candidates(M, T, ev, h) { const S = stateAt(M, T, ev || start(M)), B = S.A[h == null ? M.carrier : h], out = [];
@@ -621,6 +625,6 @@
   function eleven(seed, o = {}) { return make(seed, Object.assign({}, o, { eleven: true, phase: 'goalkick' })); }
   /* the M5 switches read the central layers (layers.js): pair and onPass are the press layer */
   const OPT = { backStep: false, get pair() { return LY.press; }, set pair(v) { LY.press = !!v; }, get onPass() { return LY.press; }, set onPass(v) { LY.press = !!v; }, get shadow() { return LY.shadow; }, set shadow(v) { LY.shadow = !!v; }, get gap() { return LY.gap; }, set gap(v) { LY.gap = !!v; } }; // M5: press pair/on-pass, multi cover-shadow, back-row gap resolve (tests A/B)
-  const API = { OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, eleven, real, PH, start, runPos, runVel, rawAt, runAt, velAt, checkingBack, chasing, chaseFlight, isOffsidePos, runLabel, holdCoast, steerHold, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, offerPlan, refreshOffers, reshapeHold, cm, hyp, clamp };
+  const API = { BVX, OPT, valueAt, candidates, CAL, FEAT, chance, sig, ATT, DEFF, AFORMS, DSHAPES, PHASES, PHASE_IDS, rng, mexp, build, make, eleven, real, PH, start, runPos, runVel, rawAt, runAt, velAt, checkingBack, chasing, chaseFlight, isOffsidePos, runLabel, holdCoast, steerHold, readAim, lineOf, callAt, callPos, posAt, ballAt, holderAt, stateAt, offside, xG, xT, options, offerPlan, refreshOffers, reshapeHold, cm, hyp, clamp };
   root.KickMoments = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
