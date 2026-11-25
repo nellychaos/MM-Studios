@@ -18,6 +18,10 @@
     ['live', '10% time once you hold the aim', 'the touch starts frozen so you can pick a type and line up the aim; once the aim is held, time runs at a tenth so you can see the press, then at full speed when you release'],
     ['space', 'Players keep their space', 'bodies keep about a metre apart in the sim (Yuka style separation between mates plus a hard gap for everyone); the drawing shows the sim as it is and snaps to it when the clock stops. Off: the old drawn only push'],
     ['phys', 'Contact and touch are physical', 'opponents cannot run through each other, a receiver keeps his run and cushions the ball instead of having it pulled to him, the receiver meets the ball and the passer moves on, and a defender with the ball in reach and time to react wins it or deflects it by its pace. Off: the radius receive and the chance based intercepts'],
+    ['clock', 'Clock matches the play', 'the game clock and every timer count real tick time; before, rounding each tick ran the clock 1.2 times faster than the players and ball moved'],
+    ['mark', 'Goal side marking', 'defenders pick up the runner in their zone and track him goal side, so a run has to beat a man and not just find space'],
+    ['botval', 'Bots value options by the physical game', 'the bot scores passes and shots with the physical lanes, reach and pressure, so it shoots when a chance is real and passes when a lane is open'],
+    ['starts', 'Eleven starts vary and the press reacts', 'an Eleven possession starts against a high press, a mid block, a low block or on the counter; the press steps up on a back pass, a poor touch or a man facing his own goal, and drops when it is beaten or the ball is switched'],
     ['move', 'Simple movement', 'one body and one ball, stepped forward at a fixed tick, never replayed from the start. A new plan only changes the target']
   ];
   const NAMES = LIST.map(x => x[0]), OFF = { live: true }, F = {}, ALIAS = { tenth: 'live', v2: 'move' }, TIME = { hold: .1 };

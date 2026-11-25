@@ -25,6 +25,7 @@
     '4-2-3-1': [['RB', 19, 0, 0], ['RCB', 6.5, 0, 0], ['LCB', -6.5, 0, 0], ['LB', -19, 0, 0], ['RDM', 7, -9, 1], ['LDM', -7, -9, 1], ['RAM', 18, -17, 1], ['AM', 0, -18, 2], ['LAM', -18, -17, 1], ['ST', 0, -27, 2]],
     '3-5-2': [['RWB', 22, 0, 0], ['RCB', 10, 0, 0], ['CB', 0, 0, 0], ['LCB', -10, 0, 0], ['LWB', -22, 0, 0], ['RCM', 11, -11, 1], ['DM', 0, -9, 1], ['LCM', -11, -11, 1], ['ST', 6, -23, 2], ['ST2', -6, -24, 2]],
   };
+  const pick2 = (R, a) => a[Math.floor(R() * a.length)];
   const AFORMS = Object.keys(ATT), DSHAPES = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', 'low block', 'high press'];
   // the keeper comes off his line on the line from the goal centre to the ball, further the closer the ball (narrowing the angle), and never more than 2.5 m out
   const keeperAt = b => { const d = hyp(b[0], b[1]) || 1, off = clamp(.3 + 18 / (d + 6), .5, 2.5); return [Math.round(100 * b[0] / d * off) / 100, Math.round(100 * Math.min(-0.6, b[1] / d * off)) / 100]; };
@@ -45,13 +46,25 @@
      make() only builds this when o.eleven or o.phase is goalkick, so the daily and the old free stream stay as they were. */
   function buildEleven(seed, k, o) {
     const R = rng((seed * 2654435761 + k * 40503 + 17) >>> 0), pick = a => a[Math.floor(R() * a.length)], lerp = (a, b, u) => a + (b - a) * u;
-    const attF = pick(AFORMS), defF = R() < .45 ? 'high press' : pick(['4-3-3', '4-2-3-1', '4-4-2']), block = defF === 'high press' || R() < .55 ? 'high' : 'mid';
-    const lineZ = block === 'high' ? lerp(-72, -62, R()) : lerp(-52, -42, R()), s = R() < .5 ? -1 : 1, T = ATT[attF], ci = T.findIndex(r => r[0] === 'GK');
-    const gx = cm((R() - .5) * 12), gz = cm(-100.1 + R() * 1.0), back = -90 + (R() - .5) * 2, room = (lineZ - 6) - back, scale = Math.min(1.05, Math.max(.62, room / 43));
+    const attF = pick(AFORMS); let defF = R() < .45 ? 'high press' : pick(['4-3-3', '4-2-3-1', '4-4-2']), block = defF === 'high press' || R() < .55 ? 'high' : 'mid';
+    let lineZ = block === 'high' ? lerp(-72, -62, R()) : lerp(-52, -42, R()); const s = R() < .5 ? -1 : 1, T = ATT[attF]; let ci = T.findIndex(r => r[0] === 'GK');
+    /* layer 'starts': every Eleven possession starts from one of four states, drawn from its own seeded stream so the rest of the draw is unchanged:
+       a high press (their line about 30 m from our goal), a mid block (line near halfway), a low block (line near their box) or a counter (we won it in
+       midfield and three or four of theirs are caught upfield, running back) */
+    const R2 = rng((seed * 2246822519 + k * 3266489917 + 911) >>> 0); let start = null;
+    if (LY.starts) { const u = R2(); start = u < .25 ? 'high' : u < .6 ? 'mid' : u < .8 ? 'low' : 'counter';
+      if (start === 'high') { block = 'high'; defF = R2() < .5 ? 'high press' : pick2(R2, ['4-3-3', '4-4-2']); lineZ = lerp(-58, -50, R2()); }
+      else if (start === 'mid') { block = 'mid'; defF = pick2(R2, ['4-3-3', '4-2-3-1', '4-4-2']); lineZ = lerp(-46, -38, R2()); }
+      else if (start === 'low') { block = 'low'; defF = pick2(R2, ['4-4-2', '4-2-3-1']); lineZ = lerp(-32, -24, R2()); }
+      else { block = 'mid'; defF = pick2(R2, ['4-3-3', '4-2-3-1', '4-4-2']); lineZ = lerp(-40, -32, R2()); } }
+    const gx = cm((R() - .5) * 12), gz = cm(-100.1 + R() * 1.0), back = -90 + (R() - .5) * 2, room = (lineZ - (start ? 2 : 6)) - back, scale = Math.min(1.05, Math.max(.62, room / 43));
     const A = T.map(([role, x, d], i) => {
       if (role === 'GK') return { role, x: gx, z: gz };
       const ax = clamp(x * s + (R() - .5) * 2.2, -32.5, 32.5), az = clamp(back + d * scale + (R() - .5) * 2, -103, lineZ - .8);
       return { role, x: ax, z: az }; });
+    if (start === 'counter') { /* we won it in midfield: the team is 22 m further up and a central midfielder has it */
+      A.forEach(a => { if (a.role !== 'GK') a.z = clamp(a.z + 22, -103, lineZ - .8); });
+      let bi = -1, bz = -1e9; A.forEach((a, i) => { if (!mid(a.role)) return; const v = a.z - Math.abs(a.x) * .5; if (v > bz) { bz = v; bi = i; } }); if (bi >= 0) ci = bi; }
     const cx = A[ci].x;
     const AC = KC.team(seed, A.map(a => a.role), .5, 0), tn = i => AC[i].run;
     A.forEach((a, i) => { let type = 'hold', tx = a.x, tz = a.z, v = 0; const sd = sgn(a.x || 1), r = R();
@@ -80,17 +93,20 @@
       A.forEach((a, i) => { if (i === ci || a.role === 'GK' || !soft(a)) return; const [tx, tz] = ends[i], d = hyp(tx - a.x, tz - a.z), v = hyp(a.run.vx, a.run.vz) || (a.run.type === 'hold' ? 0 : 5), dur = v > 0 && d > .5 ? d / v : 0;
         a.run.dur = cm(dur); a.run.vx = dur ? (tx - a.x) / dur : 0; a.run.vz = dur ? (tz - a.z) / dur : 0; }); }
     A.forEach(a => { a.x = cm(a.x); a.z = cm(a.z); a.run.vx = cm(a.run.vx); a.run.vz = cm(a.run.vz); });
-    const shiftK = .45, BL = { cw: block === 'high' ? 1.06 : .96, cz: block === 'high' ? 1.08 : 1.12 }, tmpl = DEFF[defF === 'high press' ? '4-3-3' : defF], dj = 1.15;
+    const shiftK = .45, BL = { cw: block === 'high' ? 1.06 : .96, cz: start ? (start === 'low' ? .85 : .9) : block === 'high' ? 1.08 : 1.12 }, tmpl = DEFF[defF === 'high press' ? '4-3-3' : defF], dj = 1.15;
     const D = tmpl.map(([role, ox, oz, row]) => { const tx = ox * s * BL.cw + clamp(cx * shiftK, -8, 8), tz = lineZ + oz * BL.cz; return { role, row, ox: ox * s * BL.cw, oz: oz * BL.cz, x: tx + (R() - .5) * 2 * dj, z: tz + (R() - .5) * 2 * dj }; });
     /* the nearest forward or mid is the presser, but he stays in the block: a goal kick is not rushed until the ball is played */
-    let pi = 0, pd = 1e9; D.forEach((d, i) => { if (d.row === 0) return; const e = hyp(d.x - cx, d.z - (gz + 12)); if (e < pd) { pd = e; pi = i; } });
+    if (start === 'counter') { const H = A[ci], up = D.map((d, i) => i).filter(i => D[i].row > 0); /* three or four of theirs were upfield when it turned over */
+      const nUp = R2() < .5 ? 3 : 4; for (let n = 0; n < nUp && up.length; n++) { const i = up.splice(Math.floor(R2() * up.length), 1)[0], d = D[i];
+        d.recover = 1; d.z = H.z - 3 - R2() * 12; d.x = clamp(H.x + (R2() - .5) * 30, -32, 32); } }
+    let pi = 0, pd = 1e9; D.forEach((d, i) => { if (d.row === 0 || d.recover) return; const e = start === 'counter' ? hyp(d.x - cx, d.z - A[ci].z) : hyp(d.x - cx, d.z - (gz + 12)); if (e < pd) { pd = e; pi = i; } });
     D.forEach(d => { d.x = cm(clamp(d.x, -33, 33)); d.z = cm(clamp(d.z, -103, -1.5)); d.ox = cm(d.ox); d.oz = cm(d.oz); });
     const mph = Math.floor(R() * 15), wd = R() * 6.283, wind = [cm(mph * .447 * SIM.DM.msin(wd)), cm(mph * .447 * SIM.DM.mcos(wd))];
     const minute = 1 + Math.floor(R() * 90), gd = Math.floor(R() * 5) - 2, diff = o.difficulty == null ? .5 : clamp(+o.difficulty, 0, 1);
     const stateTxt = (gd === 0 ? 'Level' : gd > 0 ? (gd === 1 ? 'One up' : 'Two up') : gd === -1 ? 'One down' : 'Two down') + ', ' + minute + ' min';
     const DC = KC.team(seed, D.map(d => d.role), diff, 100), KCd = Object.assign(KC.make(seed, 150, 'GK', diff), { num: 1 });
     const pressure = R();
-    return { seed, k, phase: 'goalkick', name: 'Goal kick', attF, defF, block, lineZ: cm(lineZ), cw: BL.cw, shiftK, side: s, A, D, carrier: ci, presser: pi, trig: cm(1.1 + R() * .5), pressure: cm(pressure),
+    return { seed, k, phase: 'goalkick', name: start === 'counter' ? 'Won it back' : 'Goal kick', start, attF, defF, block, lineZ: cm(lineZ), cw: BL.cw, shiftK, side: s, A, D, carrier: ci, presser: pi, trig: cm(1.1 + R() * .5), pressure: cm(pressure),
       wind, mph, minute, gd, stateTxt, diff, limit: 180, eleven: true, vdef: cm(5.0 + 1.8 * diff), vpress: cm(5.6 + 1.4 * diff), react: cm(.42 - .16 * diff),
       wet: PH.profile(seed, 999).a0 > 10.6, AC, DC, KC: KCd, AP: AC.map(KC.body), DP: DC.map(KC.body), KP: KC.body(KCd) };
   }

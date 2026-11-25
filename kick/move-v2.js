@@ -19,6 +19,8 @@
      cushions the ball, no pull to the feet), runs (the receiver attacks the ball, the passer moves on), defend (a defender on the path
      with the ball in reach and time to react controls it or deflects it, by the ball's speed against his). Off: the model as before */
   const PHX = { contact: true, receive: true, runs: true, defend: true };
+  /* layer 'clock': card reaction times were measured against the old clock, which ran 1.2x the physics; keep their real length */
+  function RX() { return LY.F && LY.F.clock ? 1 / 1.2 : 1; }
   function ph(k) { return !!(LY.F && LY.F.phys && PHX[k]); }
 
   function agentFrom(x, z, prof, look) {
@@ -190,7 +192,8 @@
     const B = W.held && W.h >= 0 ? W.A[W.h].p.slice() : ballXZ(W);
     const look = B, eleven = !!M.eleven, L = lineZ(W, M);
     const gap = eleven ? 15 : 7;
-    const line = Math.max(M.lineZ || -30, Math.min(-6, B[1] + gap));
+    let line = Math.max(M.lineZ || -30, Math.min(-6, B[1] + gap));
+    if (eleven && LY.F && LY.F.starts) line = pressState(W, M, B, line);
     planAtt(W, M, B, look, L, eleven);
     planDef(W, M, B, look, line, eleven);
     planKeeper(W, M, B);
@@ -321,6 +324,27 @@
 
   function GAtt() { return null; }
 
+  /* layer 'starts': the Eleven press reacts to the ball instead of holding one high block. Triggers (a back or square pass, a poor touch, a receiver
+     facing his own goal) send two or three men for PRX.PT seconds and step the line up PRX.UP; the line being broken or the ball being switched sends
+     them back for PRX.DT seconds, the line dropping PRX.DROP. Between triggers only the nearest man presses and the rest keep compact lines. */
+  const PRX = { PT: 2.4, DT: 3.0, UP: 6, DROP: 8, SW: 24, COMPACT: .8, FACE: -.35, POOR: .6 };
+  function pressState(W, M, B, line) {
+    const P = W._prs || (W._prs = { h: -2, press: -1, drop: -1, n: 1 });
+    if (W.held && W.h >= 0 && W.h !== P.h) { P.h = W.h; const fl = lastFlight(W), H = W.A[W.h], ho = W.log[W.log.length - 1];
+      let trig = false, drop = false;
+      if (fl && fl.from && fl.to) { const dx = fl.to[0] - fl.from[0], dz = fl.to[1] - fl.from[1];
+        if (dz < 2 && Math.abs(dx) < 20) trig = true; /* back or square */
+        if (Math.abs(dx) > PRX.SW) drop = true; } /* switched */
+      if (W._heavy || (ho && ho.kind === 'hold' && (ho.touch || 0) > PRX.POOR)) trig = true;
+      if (H.h && H.h[1] < PRX.FACE) trig = true; /* facing his own goal */
+      const mids = W.D.filter(d => d.row === 1 && !d.recover); if (mids.length && B[1] > mids.reduce((a, d) => Math.max(a, d.p[1]), -1e9) + 2) drop = true; /* past their midfield line */
+      if (drop) { P.drop = W.t + PRX.DT; P.press = -1; }
+      else if (trig && W.h !== M.carrier || trig && W.t > 0.5) { P.press = W.t + PRX.PT; P.n = M.block === 'high' ? 3 : 2; } }
+    W._pressN = W.t < P.press ? P.n : 1; W._dropping = W.t < P.drop; W._compact = PRX.COMPACT;
+    if (W.t < P.drop) return Math.min(-6, Math.max(line + PRX.DROP, Math.min(-6, B[1] + 18)));
+    if (W.t < P.press) return Math.max((M.lineZ || -30) - PRX.UP, Math.min(line, Math.min(-6, B[1] + 10)));
+    return line;
+  }
   function planDef(W, M, B, look, line, eleven) {
     const sh = clamp(B[0] * (M.shiftK || .25), -12, 12);
     let pj = -1, best = 1e9;
@@ -328,7 +352,7 @@
     if (eleven && B[1] < -98.2 && W.held && W.h >= 0 && M.A[W.h] && M.A[W.h].role === 'GK') pj = -1;
     const want = W.D.map((d, j) => {
       const ox = d.ox != null ? d.ox : (M.D[j] && M.D[j].ox) || d.p[0], oz = d.oz != null ? d.oz : (M.D[j] && M.D[j].oz) || 0;
-      let tx = ox + sh, tz = line + oz, tier = 'jog', engage = false;
+      let tx = ox + sh, tz = line + oz * (eleven && W._compact ? W._compact : 1), tier = 'jog', engage = false;
       if (d.row === 0) {
         let near = null, nd = 9;
         W.A.forEach(a => { if (a.role === 'GK') return; const e = Math.abs(a.p[0] - tx); if (e < nd && a.p[1] > tz - 14) { nd = e; near = a; } });
@@ -343,6 +367,11 @@
       }
       return { tx, tz, tier, row: d.row, press: j === pj, engage };
     });
+    if (eleven && (W._pressN || 1) > 1 && W.held && W.h >= 0 && pj >= 0) { /* extra pressers: each takes the nearest free attacker to the carrier, standing in his lane */
+      const H = W.A[W.h].p, used = new Set([pj]), took = new Set([W.h]);
+      for (let n = 1; n < W._pressN; n++) { let bi = -1, bd = 22; W.A.forEach((a, i) => { if (took.has(i) || a.role === 'GK') return; const e = hyp(a.p[0] - H[0], a.p[1] - H[1]); if (e < bd) { bd = e; bi = i; } }); if (bi < 0) break;
+        const T = W.A[bi].p; let bj = -1, dd = 1e9; W.D.forEach((d, j) => { if (used.has(j) || d.row === 0 || d.recover) return; const e = hyp(d.p[0] - T[0], d.p[1] - T[1]); if (e < dd) { dd = e; bj = j; } }); if (bj < 0) break;
+        used.add(bj); took.add(bi); const w = want[bj]; w.tx = H[0] + (T[0] - H[0]) * .7; w.tz = H[1] + (T[1] - H[1]) * .7; w.tier = 'run'; w.press = true; } }
     /* gap fill: pull or push the back row, still only as targets */
     const bi = want.map((w, j) => w.row === 0 && !W.D[j].recover && !w.press ? j : -1).filter(j => j >= 0).sort((ia, ib) => want[ia].tx - want[ib].tx);
     for (let k = 1; k < bi.length; k++) {
@@ -350,8 +379,9 @@
       if (g > 11) { const pull = Math.min((g - 11) * .48, 3.0); want[ia].tx += pull / 2; want[ib].tx -= pull / 2; }
       else if (g < 7.2) { const push = Math.min((7.2 - g) * .35, 1.6); want[ia].tx -= push / 2; want[ib].tx += push / 2; }
     }
+    if (LY.F && LY.F.mark) markUp(W, B, want, line);
     W.D.forEach((d, j) => {
-      if (!W.held && W._PP && !(ph('defend') && (W.ft || 0) < ((d.P && d.P.react) || 0.25) + DREAD)) { /* layer 'phys': he reads the pass before he goes for it */
+      if (!W.held && W._PP && !(ph('defend') && (W.ft || 0) < ((d.P && d.P.react) || 0.25) * RX() + DREAD)) { /* layer 'phys': he reads the pass before he goes for it */
         const env = envOf(M), hit = interceptOf(d, W._PP, env, (d.P && d.P.inter) || 0.75, 3, W.ft || 0);
         if (hit) {
           const ox = (d.ox != null ? d.ox : (M.D[j] && M.D[j].ox) || d.p[0]), oz0 = d.p[1];
@@ -362,6 +392,24 @@
       const wq = place(want[j].tx, want[j].tz), eng = want[j].engage && (!d._tgt || hyp(wq[0] - d._tgt[0], wq[1] - d._tgt[1]) > .3);
       setTgt(d, wq, want[j].tier, look, true, eng);
     });
+  }
+
+  /* layer 'mark': zonal marking with a man in it. Each free defender picks up the most dangerous attacker inside MKX.R of his own slot
+     (greedy by distance, one man each, never the carrier) and takes a spot goal side of where that man is going, MKX.GAP towards goal.
+     A back four man keeps the line unless his man is already goal side of it, then he drops with him (a run in behind is tracked, not let go). */
+  const MKX = { R: 10, GAP: 1.2, LEAD: 0.45, W: 0.75, WB: 0.6, ZONE: -48 };
+  function markUp(W, B, want, line) {
+    const pairs = [];
+    W.A.forEach((a, i) => { if (i === W.h || a.role === 'GK' || a.p[1] < MKX.ZONE) return;
+      const Lx = a.p[0] + a.v[0] * MKX.LEAD, Lz = a.p[1] + a.v[1] * MKX.LEAD;
+      want.forEach((w, j) => { if (w.press || W.D[j].recover) return; const e = hyp(Lx - w.tx, Lz - w.tz); if (e < MKX.R) pairs.push({ i, j, e, Lx, Lz }); }); });
+    pairs.sort((x, y) => x.e - y.e || x.i - y.i || x.j - y.j);
+    const ui = new Set(), uj = new Set();
+    for (const P of pairs) { if (ui.has(P.i) || uj.has(P.j)) continue; ui.add(P.i); uj.add(P.j);
+      const gl = hyp(P.Lx, P.Lz) || 1, gx = P.Lx - P.Lx / gl * MKX.GAP, gz = P.Lz - P.Lz / gl * MKX.GAP, w = want[P.j];
+      if (w.row === 0) { w.tx += (gx - w.tx) * MKX.WB; if (gz > w.tz) { w.tz = gz; w.tier = 'run'; } }
+      else { w.tx += (gx - w.tx) * MKX.W; w.tz += (gz - w.tz) * MKX.W; if (P.e > 4) w.tier = 'run'; }
+      w.mark = P.i; }
   }
 
   function planKeeper(W, M, B) {
@@ -490,7 +538,8 @@
       const px = W.ball.p[0], pz = W.ball.p[2];
       W._bz0 = pz;
       SIM.step(W.ball, wind);
-      W.ft = cm((W.ft || 0) + SIM.DT);
+      if (LY.F && LY.F.clock) { if (W._ftc !== W.ft) W._ftx = W.ft || 0; W._ftx += SIM.DT; W.ft = W._ftc = cm(W._ftx); } /* clock: flight time counts real sub steps; cm() of each step ran it 1.2x */
+      else W.ft = cm((W.ft || 0) + SIM.DT);
       W._travel = (W._travel || 0) + hyp(W.ball.p[0] - px, W.ball.p[2] - pz);
       if (W.ball.p[1] > (W._maxY || 0)) W._maxY = W.ball.p[1];
       if (!W.carry) {
@@ -505,7 +554,7 @@
 
   /* v1 keeper: set on the angle, shuffle, then a dive impulse the body carries, with the same reach as fly() */
   function stepKeeper(W, M, dt) {
-    const KEEP = SIM.KEEP, KP = M.KP || {}, KR = KP.kreact || KEEP.react, KD = KP.kspeed || KEEP.dive, KDR = KP.kdive || KEEP.diveReach;
+    const KEEP = SIM.KEEP, KP = M.KP || {}, KR = (KP.kreact || KEEP.react) * RX(), KD = KP.kspeed || KEEP.dive, KDR = KP.kdive || KEEP.diveReach;
     if (!W.KS) W.KS = { dive: 0, t0: 0, vx: 0, sv: 0, pvx: null, x0: W.K.p[0] };
     const Ks = W.KS, b = W.ball, K = W.K, bx = b.p[0], by = b.p[1], bz = b.p[2];
     const tt = b.v[2] > 1 ? (K.p[1] - bz) / b.v[2] : 9;
@@ -635,7 +684,7 @@
       const cb = (m.h[0] * b.v[0] + m.h[1] * b.v[2]) / bl; if (cb > back) back = cb;
       let dn = 9; for (const d of W.D) { const ee = hyp(d.p[0] - m.p[0], d.p[1] - m.p[1]); if (ee < dn) dn = ee; }
       if (i === W.called && dn >= 3) back *= 0.5;
-      if (left > ((m.P && m.P.react) || 0.25) && dn >= 3) back *= 0.55;
+      if (left > ((m.P && m.P.react) || 0.25) * RX() && dn >= 3) back *= 0.55;
       const SU = PH.surface({ height, speed: sp, face: -(m.h[0] * b.v[0] + m.h[1] * b.v[2]) / bl });
       const ft = (m.P && m.P.ft) || (M.AP && M.AP[i] && M.AP[i].ft) || 1;
       const rel = msp ? Math.sqrt((b.v[0] - m.v[0]) * (b.v[0] - m.v[0]) + (b.v[2] - m.v[1]) * (b.v[2] - m.v[1])) : sp;
@@ -686,7 +735,7 @@
       const ahead = b.v[0] * (d.p[0] - from[0]) + b.v[2] * (d.p[1] - from[1]) > 0;
       const blk = hyp(d.p[0] - from[0], d.p[1] - from[1]) < 2.5 && zone < 3 && ahead;
       const drivenThrough = W._aimType === 'through' && sp > 9;
-      const late = !blk && ((W.ft || 0) < (d.P && d.P.react || 0.25) || (!aim && zone > 0 && sp > 9) || (drivenThrough && zone > 0 && !aim));
+      const late = !blk && ((W.ft || 0) < (d.P && d.P.react || 0.25) * RX() || (!aim && zone > 0 && sp > 9) || (drivenThrough && zone > 0 && !aim));
       if (late && zone > 0 && ((W._passLen || 0) < 15 || toFeet || W._aimType)) continue; if (late) pc *= (W._aimType || toFeet || (W._passLen || 0) < 15) ? 0.25 : 0.7; if (blk) pm = 0;
       d.cd = (W.ft || W.t) + 0.45;
       if (toFeet) pc *= 0.50;
@@ -733,7 +782,7 @@
       const inter = (d.P && d.P.inter) || 0.78, k0 = 0.9 + 0.3 * clamp((inter - 0.66) / 0.24, 0, 1);
       const rd = height < 0.5 ? DREACH * k0 : height < 0.95 ? 0.8 * DREACH * k0 : height < 1.5 ? 0.6 : height < 2.4 ? HEADR : 0; /* up to 2.4 m he jumps to head it */
       if (!rd || e > rd) continue;
-      const body = e < BLOCK && height < 1.6 && left >= 0.04 && (b.v[0] * ex + b.v[2] * ez) < 0, react = (d.P && d.P.react) || 0.25;
+      const body = e < BLOCK && height < 1.6 && left >= 0.04 && (b.v[0] * ex + b.v[2] * ez) < 0, react = ((d.P && d.P.react) || 0.25) * RX();
       if (early && !body) continue;
       if (!body && left < react) continue;
       const rvx = b.v[0] - d.v[0], rvz = b.v[2] - d.v[1], rel = Math.sqrt(rvx * rvx + rvz * rvz + b.v[1] * b.v[1]);
@@ -804,7 +853,8 @@
     stepBodies(W, M);
     stepBall(W, M);
     control(W, M);
-    W.t = cm(W.t + DT);
+    if (LY.F && LY.F.clock) { if (W._tc !== W.t) W._tx = W.t; W._tx += DT; W.t = W._tc = cm(W._tx); } /* clock: the game clock is the tick count times DT; rounding each 1/60 step to 0.02 ran it 1.2x physics */
+    else W.t = cm(W.t + DT);
     record(W);
     return W;
   }
@@ -891,6 +941,7 @@
     /* a pass or shot is the strike's initial velocity, then the same KickSim step as every other ball */
     W.ball = SIM.launch([sf[0], sf[1]], S.yaw, S.el, S.v, S.side, S.top, !!M.wet);
     W.held = false; W.carry = null; W.kickT = W.t; W.kicker = W.h; W.kickFrom = sf.slice();
+    if (LY.F && LY.F.clock) W._PP = null; /* clock: a new strike starts a new prediction; the old one (from the last loose ball, stamped on the old flight clock) misled the receiver and the defenders for up to a second */
     W.ft = 0; W._HS = hashStrike(S, from); W._travel = 0; W._maxY = SIM.R; W._heavy = false; W._dfl = null;
     W.KS = { dive: 0, t0: 0, vx: 0, sv: 0, pvx: null, x0: W.K.p[0] }; W.K._locked = false;
     const land = (L.pts && L.pts.length) ? L.pts[L.pts.length - 1] : (S.target || null);
@@ -1153,6 +1204,6 @@
     return { dec, end: end || (dec.length >= cap ? 'time' : 'open'), T: W.t, h: W.h, ev: W.log, decision: n ? Math.round(sc.reduce((a, d) => a + d.dec, 0) / n) : 0, execution: n ? Math.round(sc.reduce((a, d) => a + d.exe, 0) / n) : 0, W };
   }
 
-  const API = { PHX, on, DT, FLIGHT, CARRY, TIER, boot, start, before, begin, settled, finish, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
+  const API = { PHX, MKX, on, DT, FLIGHT, CARRY, TIER, boot, start, before, begin, settled, finish, tick: tickWrap, ticks, advance, kick, plan, view, stateOf, play, optionsNow, momentAt, capOf, REACH, CATCH };
   root.KickMove = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
