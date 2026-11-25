@@ -519,7 +519,7 @@
   // PCAL: fitted against the sim with receivers reading the ball (node /tmp/vfit.js style check, 400 seeds, about 7000 balls, ECE .04)
   /* layer 'botval': the listed chances were fitted to the old touch model. Under the physical game they are re-read through a logistic map
      fitted to what the sim does with each listed ball (step3 calib, bot states over 300 seeds): p' = sig(a * logit(p) + b * length / 30 + c) */
-  const BVX = { gr: [0.384, -0.971, 1.259], air: [0.312, 0.798, -0.651], shot: [1, 0, 0] }; /* shot: already calibrated (0.064 listed vs 0.065 in the sim), kept */
+  const BVX = { gr: [0.384, -0.971, 1.259], air: [1, 0, 0], shot: [1, 0, 0] }; /* shot (0.064 listed vs 0.065 in the sim) is kept; air is kept too: its listed chance barely predicts the sim (fit slope 0.31) and re-reading it sent the bot long, so it waits for a better lane model */
   function bval(k, p, x) { if (!LY.botval) return p; const w = BVX[k]; if (!w) return p; p = clamp(p, 1e-3, 1 - 1e-3); const z = w[0] * Math.log(p / (1 - p)) + w[1] * x + w[2]; return cm(1 / (1 + Math.exp(-z))); }
   const PCAL = { a: .55, b: .2 }, pcal = p => { p = clamp(p, 1e-4, 1 - 1e-4); return 1 / (1 + Math.exp(-(PCAL.a * Math.log(p / (1 - p)) + PCAL.b))); };
   /* a ball back to our keeper is a reset: it keeps the ball but gives up the ground and the move, so it is worth less than its threat alone */

@@ -398,7 +398,6 @@
      (greedy by distance, one man each, never the carrier) and takes a spot goal side of where that man is going, MKX.GAP towards goal.
      A back four man keeps the line unless his man is already goal side of it, then he drops with him (a run in behind is tracked, not let go). */
   const MKX = { R: 12, GAP: 0.9, LEAD: 0.45, W: 0.9, WB: 0.8, ZONE: -48 };
-  if (typeof process !== 'undefined' && process.env && process.env.KMX) Object.assign(MKX, JSON.parse(process.env.KMX)); /* TEMP tuning hook */
   function markUp(W, B, want, line) {
     const pairs = [];
     W.A.forEach((a, i) => { if (i === W.h || a.role === 'GK' || a.p[1] < MKX.ZONE) return;

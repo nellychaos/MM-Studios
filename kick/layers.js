@@ -1,5 +1,5 @@
 /* Scout Kick layers: every movement or behaviour layer added after the calm baseline (810d994) sits behind one named switch here.
-   Defaults: every layer on except live, so freeze to decide stays the default clock. Simple movement (v2) is on by default.
+   Defaults: every layer on except live and botval (opt in, ?layers=botval), so freeze to decide stays the default clock. Simple movement (v2) is on by default.
    Turn a layer off from the URL (?layers=-press) or the small layers panel; ?layers=live (or ?layers=tenth) turns on the hybrid
    clock (frozen to pick the type and line up, then 10% once the aim is held, then full speed on release), and leaves the others as they are;
    ?layers=all turns every switch on, including simple movement; ?layers=calm turns them all off. ?move=v1 (or KICK_MOVE=v1, or ?move=off)
@@ -24,7 +24,7 @@
     ['starts', 'Eleven starts vary and the press reacts', 'an Eleven possession starts against a high press, a mid block, a low block or on the counter; the press steps up on a back pass, a poor touch or a man facing his own goal, and drops when it is beaten or the ball is switched'],
     ['move', 'Simple movement', 'one body and one ball, stepped forward at a fixed tick, never replayed from the start. A new plan only changes the target']
   ];
-  const NAMES = LIST.map(x => x[0]), OFF = { live: true }, F = {}, ALIAS = { tenth: 'live', v2: 'move' }, TIME = { hold: .1 };
+  const NAMES = LIST.map(x => x[0]), OFF = { live: true, botval: true }, F = {}, ALIAS = { tenth: 'live', v2: 'move' }, TIME = { hold: .1 };
   /* default: frozen until release (rate 0). live/tenth hybrid: frozen while lining up or switching type, 10% once a valid aim is held, 100% on release. No warp: the clock just changes rate from the picture already on screen */
   function rate(o = {}) { if (o.released) return 1; if (!o.live) return 0; if (o.typeLock || !o.aiming || !o.validAim) return 0; return TIME.hold; }
   const defaults = () => { NAMES.forEach(n => { F[n] = !OFF[n]; }); };
