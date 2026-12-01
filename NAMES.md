@@ -223,6 +223,26 @@ The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names
 | Hillside | hole (Arvenwald Golf Club v2, par 4) | Swing | |
 | Pulpit | hole (Arvenwald Golf Club v2, par 3) | Swing | |
 | Couloir | hole (Arvenwald Golf Club v2, par 5) | Swing | |
+| Augusta National | course (Georgia parkland, back nine) | Swing | |
+| Camellia | hole (Augusta National, par 4) | Swing | |
+| White Dogwood | hole (Augusta National, par 4) | Swing | |
+| Golden Bell | hole (Augusta National, par 3) | Swing | |
+| Azalea | hole (Augusta National, par 5) | Swing | |
+| Chinese Fir | hole (Augusta National, par 4) | Swing | |
+| Firethorn | hole (Augusta National, par 5) | Swing | |
+| Redbud | hole (Augusta National, par 3) | Swing | |
+| Nandina | hole (Augusta National, par 4) | Swing | |
+| Holly | hole (Augusta National, par 4) | Swing | |
+| The Lakes | course (Sydney wetlands, back nine) | Swing | |
+| Paperbark | hole (The Lakes, par 4) | Swing | |
+| Botany Lake | hole (The Lakes, par 5) | Swing | |
+| Sandbelt Run | hole (The Lakes, par 4) | Swing | |
+| Banksia Pocket | hole (The Lakes, par 4) | Swing | |
+| Lakeshore | hole (The Lakes, par 5) | Swing | |
+| Reed Carry | hole (The Lakes, par 3) | Swing | |
+| Southerly | hole (The Lakes, par 4) | Swing | |
+| Double Crossing | hole (The Lakes, par 5) | Swing | |
+| Kingfisher | hole (The Lakes, par 3) | Swing | |
 
 ### Club brand marks
 

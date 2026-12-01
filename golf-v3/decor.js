@@ -7,7 +7,7 @@ const C = c => new THREE.Color(c);
 export const themeKey = H => { const q = typeof location !== 'undefined' ? (location.search.match(/[?&]theme=(\w+)/) || [])[1] : null;
   const cs = H.spec && COURSE_THEME[H.spec.course];
   return (q && THEMES[q]) ? q : (H.spec && H.spec.theme && THEMES[H.spec.theme]) ? H.spec.theme : THEMES[H.id] ? H.id : cs || 'home'; };
-const COURSE_THEME = { saltmarsh: 'saltmarsh', heron: 'heath', alpine: 'alpine' };
+const COURSE_THEME = { saltmarsh: 'saltmarsh', heron: 'heath', alpine: 'alpine', augusta: 'augusta', lakes: 'lakes' };
 export const THEMES = {
   lakeside:  { mix: [.25, .6, .15], leaf: ['#D27434', '#E0A43C', '#5C8A44', '#4F7D3A', '#C9893A'], flowers: ['#FFFFFF', '#F4E27A', '#E7A3C4'], mark: 'boathouse', back: 'hills', shrub: '#3E6131' },
   gap:       { mix: [.8, .1, .1], leaf: ['#E0A43C', '#C9893A', '#3F6A3E'], flowers: ['#B9A6E8', '#FFFFFF'], mark: 'hut', back: 'peaks', shrub: '#3A5634', rocks: 60 },
@@ -28,6 +28,12 @@ export const THEMES = {
   alpine: { mix: [.78, .04, .18], leaf: ['#D8B048', '#C9A23C', '#6E8A44', '#5E7E40'], pine: [.4, .3, .15], larch: .22, flowers: ['#3E5FC8', '#F4F6F8', '#E7A3C4', '#F2C230'], mark: 'hut', back: 'peaks', shrub: '#4E6040', rocks: 150, cows: 1,
     ground: { rk: .8, grass: ['#62803F', '#4F6C38'], fair: ['#7FB04E', '#8CBA58'], greenT: ['#6CA84C', '#78B256'], sand: ['#DCD6C4', '#D0CAB8'], waste: ['#A9A59C', '#99958C'], rock: ['#8E8C86', '#74726C'] }, mood: 'mountain', sky: 'proc', amb: 'alpine', water: ['#3E8E9C', '#A4DAE0'], fog: '#D6E6F0' },
   // proposals only (not on a course yet; preview with ?theme=desert|clifftop) (picked per hole by spec.theme, or ?theme= for dev): own palette (ground), mood, sky and ambience
+  // v10: Augusta National. Lush Georgia parkland, tall pines, azaleas and camellias, bright white sand, pine-straw waste.
+  augusta: { mix: [.72, .18, .1], leaf: ['#2F5A32', '#3E6E38', '#5C7A3A', '#C9A24A'], pine: [.38, .28, .16], flowers: ['#E8A0BF', '#F2EBE8', '#E7A3C4', '#F2C230'], mark: 'hut', marks: { au9: 'clubhouse' }, back: 'hills', shrub: '#8A3A5A',
+    ground: { rk: .35, grass: ['#2F5A28', '#3A6A30'], fair: ['#4E8A3A', '#5A9644'], greenT: ['#3E7A32', '#4A8A3A'], sand: ['#F4EED8', '#EDE6CC'], waste: ['#C4A06A', '#B8945C'] }, mood: 'park', sky: 'proc', amb: 'park', water: ['#2E5A5A', '#7AABAB'] },
+  // v10: The Lakes, Sydney. Sandbelt-meets-wetlands: pale kikuyu, bold bright sand, paperbark and eucalyptus colour, tea-coloured water.
+  lakes: { mix: [.35, .4, .25], leaf: ['#6B7A44', '#8A8E4A', '#A89A5A', '#5E6A3A'], pine: [.2, .22, .18], flowers: ['#E8C547', '#FFFFFF', '#C7A05A'], mark: 'hut', marks: { lk9: 'clubhouse', lk2: 'boathouse' }, back: 'hills', shrub: '#5C6B2E', rocks: 8,
+    ground: { rk: .5, grass: ['#8A9A4A', '#7A8A42'], fair: ['#9AB05A', '#A6BA66'], greenT: ['#7AA64C', '#86B056'], sand: ['#F0E2B4', '#E6D6A4'], waste: ['#E2D09A', '#D4C28C'] }, mood: 'links', sky: 'proc', amb: 'links', water: ['#2A5A58', '#7AB0A8'] },
   desert:    { mix: [.1, .5, .4], leaf: ['#7E8F55', '#93A266', '#6B7A45', '#A9A878'], pine: [.2, .22, .3], flowers: ['#E8A23A', '#D9534F', '#F2D16B'], mark: 'adobe', back: 'mesas', shrub: '#8A8A5A', rocks: 110, cacti: 1,
     ground: { grass: ['#C9A878', '#B8956A'], fair: ['#7FA34E', '#8CAE58'], greenT: ['#6E9E48', '#79A852'], sand: ['#E6C49A', '#DDB88C'], waste: ['#D2AD80', '#C29C70'] }, mood: 'desert', sky: 'proc', amb: 'desert', water: ['#2E7C8C', '#A8D8E0'] },
   clifftop:  { mix: [.6, .3, .1], leaf: ['#3E5A3A', '#4C6A3E', '#5E7444'], pine: [.33, .26, .2], flowers: ['#F2C230', '#FFFFFF', '#E7A3C4'], mark: 'lighthouse', back: 'cliffs', shrub: '#55663A', gorse: 1, rocks: 50,
@@ -400,6 +406,8 @@ export const treeStyle = H => { const c = H && H.spec && H.spec.course; return c
 const SPECIES = { park: [['scots', 'scots', 'scots'], ['oak', 'beech', 'oak'], ['birch', 'birch', 'birch']],
   heath: [['scots', 'scots', 'scots'], ['heathoak', 'heathoak', 'beech'], ['birch', 'birch', 'birch']],
   alpine: [['spruce', 'spruce', 'larch'], ['beech', 'beech', 'beech'], ['birch', 'birch', 'birch']],
+  augusta: [['scots', 'scots', 'scots'], ['heathoak', 'beech', 'heathoak'], ['birch', 'beech', 'birch']],
+  lakes: [['scots', 'scots', 'scots'], ['beech', 'heathoak', 'beech'], ['birch', 'birch', 'birch']],
   links: [['seapine', 'seapine', 'seapine'], ['scrub', 'scrub', 'scrub'], ['buckthorn', 'buckthorn', 'buckthorn']] };
 const KITS = {};
 export function treeKit(seed = 1, style = 'park') { const it = treeKitSteps(seed, style); let r; while (!(r = it.next()).done); return r.value; }

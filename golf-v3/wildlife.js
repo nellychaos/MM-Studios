@@ -146,7 +146,11 @@ export function makeWildlife(world, H, G) {
     plan.push({ sp: 'chough', n: cnt(12), kind: 'cruise', home: anyGround() });
     const M = groundSpot(lenH * R(.3, .6), R(18, 28), 12); if (M) plan.push({ sp: 'marmot', n: cnt(5), kind: 'burrow', home: M });
   } else if (tk === 'desert') { const P = groundSpot(dz, R(10, 18), 12); if (P) plan.push({ sp: 'pigeon', n: cnt(8), kind: 'ground', home: P });
-  } else {   // parkland and woods: Longwater and the Scout course
+  } else if (tk === 'lakes') {   // Sydney wetlands: a heron on the bank, waders in the reeds, a few gulls off Botany Bay
+    const b = bank(along(lenH * .55)); if (b) plan.push({ sp: 'heron', n: 1, kind: 'bank', home: [b[0], b[1]] });
+    const w = bank(along(lenH * .35)); if (w) plan.push({ sp: 'wader', n: cnt(10), kind: 'bank', home: [w[0], w[1]] });
+    const A = groundSpot(dz, R(8, 16), 10); if (A) plan.push({ sp: 'gull', n: cnt(8), kind: 'ground', home: A });
+  } else {   // parkland and woods: Longwater, Augusta National and the Scout course
     const ps = perchSet(); if (ps.length) plan.push({ sp: 'rook', n: cnt(14), kind: 'perch', home: [ps[0][0], ps[0][1]], perches: ps });
     else { const S = groundSpot(dz, R(8, 16), 12); if (S) plan.push({ sp: 'rook', n: cnt(12), kind: 'ground', home: S }); }
   }

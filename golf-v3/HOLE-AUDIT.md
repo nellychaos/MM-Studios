@@ -346,3 +346,49 @@ New id `my2v3`; `my2v2` stays in holes.js, retired (`retired: 'my2v3'`), and its
 Drops survey (tools/swing/drops-survey.mjs --holes my2v3,my2v2): my2v3, 120 drops from the stream edges and the unplayable spots (the knoll's rock), all clean, the longest 11.4 m from where the ball went in, none poor. my2v2: 4 of 40 poor (over 25 m: drops off the knoll face).
 
 Nelson, 2026-11-19: swap the new Granite Knoll in now. `MY3_FROM` moved from 2026-11-23 to Monday 2026-11-16, so my2v3 is in the Daily from today; rounds of 2026-11-16 to 2026-11-19 on The Tor (my2v2) no longer replay exactly.
+
+## v10: Augusta National and The Lakes (2026-12-01)
+
+Two new 9-hole courses, both traced from OpenStreetMap geometry (official map API; way 871993734 Augusta National, way 605447062 The Lakes Golf Club, Eastlakes) and authored as idiomatic Scout Swing SPECS. Lengths are scaled into the playable/solver bands (par 3 120–190 m, par 4 270–400 m, par 5 430–520 m) while keeping each hole's short/medium/long rhythm. Historical ranked pools are unchanged; both courses join the Daily and the Weekend from Monday 2026-12-07 (`REAL_FROM`).
+
+OSM is used as a tracing blueprint only (bearings, doglegs, bunker and water placement, green orientation). Polygons are not imported. Augusta elevation character follows the official hole descriptions (10 and 11 downhill, 15 downhill to water, 18 uphill) rather than a dense DEM sample. Greens are clamped to a Scout-scale 11–16 m radius, not the raw OSM 18–28 m ovals. Augusta greens are `fast`; The Lakes are `medium`.
+
+### Augusta National (course `augusta`, Georgia parkland, par 36, back nine)
+
+The official Masters names and pars for holes 10–18. Theme: lush deep parkland, bright white sand, pine-straw waste, azaleas and camellias, tall Georgia pines. `relief: 1` on Camellia, White Dogwood, Azalea, Firethorn and Holly.
+
+| Id | Name | Par | Character |
+| --- | --- | --- | --- |
+| au1 | Camellia | 4 | Sweeping downhill dogleg left, fairway bunker right, guarded green |
+| au2 | White Dogwood | 4 | Long downhill approach, pond left of the green |
+| au3 | Golden Bell | 3 | Short carry over Rae's Creek, shallow angled green, front and back bunkers |
+| au4 | Azalea | 5 | Sweeping dogleg left along the creek, tributary fronting the green |
+| au5 | Chinese Fir | 4 | No bunkers at all; rolling terraced green |
+| au6 | Firethorn | 5 | Downhill approach over a pond fronting the green |
+| au7 | Redbud | 3 | Full carry over water to a sloped green, bunkers right and back |
+| au8 | Nandina | 4 | Straight, slight uphill, fairway and greenside bunkers |
+| au9 | Holly | 4 | Uphill dogleg right through a pine chute, two fairway bunkers at the left elbow, two-tier green |
+
+### The Lakes (course `lakes`, Sydney wetlands, par 37, back nine)
+
+OSM-traced routings of The Lakes Golf Club holes 10–18, with unique Sydney names (the official hole names are not used). Theme: sandbelt-meets-wetlands, pale kikuyu, bold bright sand and sandy waste, wetland water, eucalyptus / paperbark / casuarina colour, waders and a heron, higher `exposure` for the Botany Bay wind, gentle dune lift.
+
+| Id | Name | Par | Character (real hole) |
+| --- | --- | --- | --- |
+| lk1 | Paperbark | 4 | Hole 10: short strategic par 4, heavy greenside bunkering |
+| lk2 | Botany Lake | 5 | Hole 11: signature dogleg right around the big lake |
+| lk3 | Sandbelt Run | 4 | Hole 12: long par 4 framed by bold sandbelt bunkers |
+| lk4 | Banksia Pocket | 4 | Hole 13: short risk-reward par 4 with sandy waste and bunkers |
+| lk5 | Lakeshore | 5 | Hole 14: par 5, green perched on the water |
+| lk6 | Reed Carry | 3 | Hole 15: mid-long par 3, water threat and deep bunkers |
+| lk7 | Southerly | 4 | Hole 16: strong par 4 into the wind, bold bunkering |
+| lk8 | Double Crossing | 5 | Hole 17: double water-carry par 5, lay up or carry |
+| lk9 | Kingfisher | 3 | Hole 18: closing par 3 over / beside water, heavily guarded green |
+
+### Named so they pass `names-check`
+
+`White` is treated as a colour in `tools/names-check.js` (with `red`), so White Dogwood can sit next to Sixes' BOOMERANG white. `fir` has a documented share exception so official Augusta name Chinese Fir can sit next to the shipped Fir Corner. The Lakes names were chosen to be unique and non-repetitive (no shared tokens with live Swing, Smash or Sixes names).
+
+### Engine and presentation
+
+`decor.js` gains `augusta` and `lakes` themes (ground, sand, water, flowers, tree kits). `wildlife.js` has a `lakes` branch (heron, waders, gulls); Augusta uses the parkland default. `world.js` adds a `park` sky mood for the Georgia horizon; no other engine change. Older holes and every pool before `REAL_FROM` are untouched.

@@ -170,6 +170,7 @@ void main(){ vec3 q = position + vec3(sin(uTime * .3 + aP) * 1.5 + uTime * .4, s
   MOODS.links = { zen: '#3A6EB4', mid: '#86AAD0', hor: '#D6DEE2', haze: '#D2DADC', lit: '#FFFFFF', shade: '#8E9CA8', cover: .55, cirrus: .4, shaft: .8, near: 200, far: 1300, cs: .26 };
   MOODS.mountain = { zen: '#1E5AC6', mid: '#5E9AE6', hor: '#CFE3F2', haze: '#D3E3EE', lit: '#FFFFFF', shade: '#98AECA', cover: .3, cirrus: .8, shaft: .45, near: 280, far: 1900, cs: .2 };   // v6 alpine: crisp, deep blue, a long clear view
   MOODS.heath = { zen: '#3B74C2', mid: '#8AB2DC', hor: '#EADFCB', haze: '#E2D9C6', lit: '#FFF6E6', shade: '#B9AEA2', cover: .3, cirrus: .8, shaft: .7, near: 150, far: 1000, cs: .12 };
+  MOODS.park = { zen: '#2A6AD0', mid: '#7AACE0', hor: '#D8ECDA', haze: '#D4E4D0', lit: '#FFF8E8', shade: '#A8BCAA', cover: .25, cirrus: .6, shaft: .45, near: 200, far: 1400, cs: .14 };   // v10 Augusta: lush Georgia parkland, a soft green horizon
   const HM = { lakeside: 'alpine', gap: 'dramatic', dunes: 'hazy', dogleg: 'hazy', narrows: 'dramatic', ridge: 'alpine', longwater: 'hazy', creek: 'dramatic', home: 'alpine' };
   world.setMood = id => { const MK = HM[id] || (THEMES[id] && THEMES[id].mood) || 'alpine', md = MOODS[MK], mid = sky.time === 'midday' || !sky.time, cv = Math.max(WE.cover || 0, md.cover);
     if (mid) { SU.uZen.value.copy(desat(md.zen)); SU.uMid.value.copy(desat(md.mid)); SU.uHor.value.copy(desat(md.hor)); SU.uHaze.value.copy(desat(md.haze)); SU.uCLit.value.copy(C(md.lit)); SU.uCShade.value.copy(desat(md.shade)); }

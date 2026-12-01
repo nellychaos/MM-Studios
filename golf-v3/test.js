@@ -60,7 +60,7 @@ T('v8 Saltmarsh v2', () => { const V2 = HO.SPECS.filter(s => /^sm\dv2$/.test(s.i
   ok(OLD.length === 9 && OLD.every(s => s.retired === s.id + 'v2'), 'sm1 to sm9 stay for their replays, retired in favour of the new ids');
   ok(HO.SPECS.findIndex(s => s.id === 'sm1v2') < HO.SPECS.findIndex(s => s.id === 'sm1'), 'the new holes come first on the course (hole numbers 1 to 9)');
   // the older holes are untouched: no new lift type, no firm fairway, no sea wind
-  ok(HO.SPECS.filter(s => !/v2$/.test(s.id)).every(s => !s.firm && !s.sea && !(s.lift || []).some(L => NEWT.includes(L.type))), 'no older hole uses a v8 feature'); // v9: the other v2 courses may use the v8 landforms (Heron Pines' Sahara is a bowl)
+  ok(HO.SPECS.filter(s => !/v2$/.test(s.id) && !/^(au|lk)\d$/.test(s.id)).every(s => !s.firm && !s.sea && !(s.lift || []).some(L => NEWT.includes(L.type))), 'no older hole uses a v8 feature'); // v9: the other v2 courses may use the v8 landforms (Heron Pines' Sahara is a bowl); v10: Augusta and The Lakes may use rumple
   ok(V2.every(s => s.firm && s.sea) && NEWT.every(t => V2.some(s => (s.lift || []).some(L => L.type === t))), 'the new holes use every new lift type, firm fairways and the sea wind');
   { const H = HO.hole('ridge'), R = RU.round('2026-10-26'); let same = true; for (let k = 0; k < 6; k++) { const r = RU.rng(RU.hash(`gust:${R.key}:ridge:${k}`)), gust = .75 + r() * .5, turn = (r() * 2 - 1) * 12, mps = R.sky.mph * .44704 * H.exposure * gust, a = SIM.DM.rad(R.sky.dir + turn - H.bearing), w = RU.windFor(R, 'ridge', k);
       if (w.v[0] !== Math.round(SIM.DM.msin(a) * mps * 100) / 100 || w.v[1] !== Math.round(SIM.DM.mcos(a) * mps * 100) / 100 || w.mph !== Math.round(R.sky.mph * H.exposure * gust)) same = false; } ok(same, 'the wind on an older hole is the v7 formula, bit for bit'); }
@@ -93,7 +93,7 @@ T('v8 Saltmarsh v2', () => { const V2 = HO.SPECS.filter(s => /^sm\dv2$/.test(s.i
 const C9 = [['lw', 'scout', 'LW2_FROM', '453443544'], ['hp', 'heron', 'HP2_FROM', '435443545'], ['my', 'alpine', 'MY2_FROM', '435434435']];
 T('v9 courses v2', () => { const NEW9 = ['quarry', 'haha', 'cant', 'fan', 'knoll'], isNew = s => /^(lw|hp|my)\dv2$/.test(s.id), dates = [HO.SM2_FROM];
   const v9 = s => (s.lift || []).some(L => NEW9.includes(L.type) || (L.type === 'ridge' && L.top) || (L.type === 'gorge' && L.jag)) || s.layers.some(L => L.bulk || L.under) || (s.trees || []).some(t => Array.isArray(t) && t.length !== 4);
-  ok(HO.SPECS.filter(s => !/v[23]$/.test(s.id)).every(s => !v9(s)), 'no older hole uses a v9 feature (new lift types, ridge top, gorge jag, a wall at the water, a tree species)');
+  ok(HO.SPECS.filter(s => !/v[23]$/.test(s.id) && !/^(au|lk)\d$/.test(s.id)).every(s => !v9(s)), 'no older hole uses a v9 feature (new lift types, ridge top, gorge jag, a wall at the water, a tree species)'); // v10: Augusta and The Lakes may use a first-cut under the green
   for (const [p, course, FROM, pars] of C9) { const re = new RegExp('^' + p + '\\dv2$'), V = HO.SPECS.filter(s => s.course === course && !s.retired && /v\d$/.test(s.id)) /* v9c: the live course (my2v3 in place of my2v2) */, isV = id => re.test(id) || V.some(s => s.id === id), OLD = HO.SPECS.filter(s => s.retired && re.test(s.retired)), from = HO[FROM]; dates.push(from);
     ok(V.length === 9 && V.every(s => s.course === course && !s.retired) && V.map(s => s.par).join('') === pars, `${p}: nine new holes on course ${course} (${V.map(s => s.id + ' ' + s.par).join(', ')})`);
     ok(V.every(s => !HO.SPECS.some(o => o !== s && o.name === s.name)), `${p}: every new hole has its own name`);
@@ -138,6 +138,33 @@ T('v9 courses v2', () => { const NEW9 = ['quarry', 'haha', 'cant', 'fan', 'knoll
   { const h = H('my7v2'); ok(h.h(-12, 200) - h.h(12, 200) > 1.2 && h.h(-20, 300) - h.h(4, 300) > 1.2, `Hillside: the fairway falls to the right all the way (${(h.h(-12, 200) - h.h(12, 200)).toFixed(1)} m over 24 m)`); }
   { const h = H('my8v2'); ok(h.h(...h.tee) - h.h(...h.cup) > 55 && h.spec.exposure >= 1.5, 'Pulpit: the drop shot, 55 m or more'); }
   { const h = H('my9v2'); ok(h.h(...h.tee) - h.h(...h.cup) > 80, 'Couloir: 80 m or more down to the green'); } });
+
+// v10 (2026-12-01): Augusta National and The Lakes, real-world-traced back nines, join the ranked pools from REAL_FROM (Monday 2026-12-07)
+T('v10 real courses', () => {
+  const H = id => HO.hole(id), AU = HO.SPECS.filter(s => s.course === 'augusta'), LK = HO.SPECS.filter(s => s.course === 'lakes');
+  ok(AU.length === 9 && AU.every(s => !s.retired) && AU.map(s => s.par).join('') === '443545344' && AU.reduce((n, s) => n + s.par, 0) === 36, 'Augusta National: nine holes, par 36 (4-4-3-5-4-5-3-4-4)');
+  ok(LK.length === 9 && LK.every(s => !s.retired) && LK.map(s => s.par).join('') === '454453453' && LK.reduce((n, s) => n + s.par, 0) === 37, 'The Lakes: nine holes, par 37 (4-5-4-4-5-3-4-5-3, the real Eastlakes back nine)');
+  ok(AU.map(s => s.id).join() === 'au1,au2,au3,au4,au5,au6,au7,au8,au9' && LK.map(s => s.id).join() === 'lk1,lk2,lk3,lk4,lk5,lk6,lk7,lk8,lk9', 'ids au1-au9 and lk1-lk9 in course order');
+  ok(AU.every(s => !HO.SPECS.some(o => o !== s && o.name === s.name)) && LK.every(s => !HO.SPECS.some(o => o !== s && o.name === s.name)), 'every new hole has its own name');
+  ok(AU.map(s => s.name).join() === 'Camellia,White Dogwood,Golden Bell,Azalea,Chinese Fir,Firethorn,Redbud,Nandina,Holly', 'Augusta keeps the official back-nine names');
+  ok(!(AU.find(s => s.id === 'au5').layers || []).some(L => L.s === 'bunker'), 'Chinese Fir has no bunkers, as on the real hole');
+  ok(AU.filter(s => s.relief).map(s => s.id).join() === 'au1,au2,au4,au6,au9', 'relief is on the dramatic Augusta elevation holes');
+  ok(LK.every(s => (s.exposure || 1) >= 1.2), 'The Lakes play in a stronger Botany Bay wind');
+  ok(HO.REAL_FROM === '2026-12-07' && new Date(HO.REAL_FROM + 'T00:00:00Z').getUTCDay() === 1 && HO.REAL_FROM > HO.MY3_FROM, 'the new pool starts on Monday 2026-12-07, after Granite Knoll');
+  const P36 = HO.POOLS.find(p => p.from === HO.MY3_FROM).ids, P54 = HO.POOLS.find(p => p.from === HO.REAL_FROM).ids;
+  ok(P36.length === 36 && P54.length === 54 && P54.slice(0, 36).join() === P36.join() && AU.every(s => P54.includes(s.id)) && LK.every(s => P54.includes(s.id)), 'POOL54 is POOL36B plus the eighteen new holes; the 36-hole pool is unchanged');
+  const day = d => new Date(Date.parse(HO.REAL_FROM + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10); let before = 0, after = 0; const seen = new Set();
+  const isNew = id => /^(au|lk)\d$/.test(id);
+  for (let d = -28; d < 56; d++) for (const m of ['daily', 'weekend']) { const ids = RU.round(day(d), m).holes.map(id => id.split('@')[0]);
+    if (d < 0 && ids.some(isNew)) before++; if (d >= 0) ids.filter(isNew).forEach(id => seen.add(id)); }
+  ok(!before && AU.every(s => seen.has(s.id)) && LK.every(s => seen.has(s.id)), `days before ${HO.REAL_FROM} keep the 36-hole pool, days from it draw all eighteen new holes (${before} mixed rounds, ${seen.size} new holes seen in 56 days)`);
+  // a few of the real-world landmarks, so a redesign cannot quietly drop them
+  { const h = H('au3'); ok(h.surf(0, 120) === 'water' || h.surf(0, 128) === 'water' || h.surf(2, 125) === 'water', "Golden Bell: Rae's Creek sits in front of the green"); }
+  { const h = H('au6'); const g = h.cup; ok(['water', 'hazard'].includes(h.surf(g[0], g[1] - 28)) || h.surf(g[0], g[1] - 22) === 'water' || h.surf(g[0] - 4, g[1] - 25) === 'water', 'Firethorn: a pond fronts the green'); }
+  { const h = H('au7'); ok(h.surf(0, 80) === 'water' || h.surf(0, 90) === 'water' || h.surf(2, 100) === 'water', 'Redbud: a full carry over water'); }
+  { const h = H('lk2'); ok((LK.find(s => s.id === 'lk2').layers || []).some(L => L.s === 'water'), 'Botany Lake: the signature dogleg wraps around the lake'); }
+  { const h = H('lk9'); ok((LK.find(s => s.id === 'lk9').layers || []).some(L => L.s === 'water'), 'Kingfisher: water guards the closing par 3'); }
+});
 T('determinism', () => { const R = RU.round('2026-10-26'), id = R.holes[1], s = RU.start(id), e = { hole: 2, a: 150, p: 900, sx: 3, sy: -2, club: 'D', ms: 300 };
   const a = RU.stroke(R, id, s, e), b = RU.stroke(R, id, s, e); ok(JSON.stringify(a.ball) === JSON.stringify(b.ball), 'same stroke, same ball'); });
 T('round picks', () => { const R = RU.round('2026-10-26'); ok(R.holes.length === 3 && R.holes.map(id => HO.hole(id).par).join() === '3,4,5', 'daily 3,4,5');

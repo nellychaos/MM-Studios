@@ -7,7 +7,8 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), MAX_STEM = 2;
 const STEMS = ['bun', 'hop', 'hare', 'rabbit', 'carrot', 'warren', 'burrow', 'nibbl', 'grass', 'paw', 'whisk', 'ear', 'fluff', 'snout', 'graz', 'lettuce', 'clover', 'thump'];
-const IGNORE = new Set(['mp', 'pro', 'de', 'ms', 'ab', 'red', 'the', 'and', 'of']); // model codes, particles and colours
+const IGNORE = new Set(['mp', 'pro', 'de', 'ms', 'ab', 'red', 'white', 'the', 'and', 'of']); // model codes, particles and colours
+const SHARE_OK = new Set(['fir']); // official Augusta hole 'Chinese Fir' (Nelson 2026-12-01) shares fir with the shipped Fir Corner
 
 const args = process.argv.slice(2), src = [path.join(ROOT, 'smash'), path.join(ROOT, 'sixes'), path.join(ROOT, 'golf-v3')];
 for (let i = 0; i < args.length; i++) if (args[i] === '--src') src.push(path.resolve(args[++i]));
@@ -35,6 +36,7 @@ let shared = 0;
 for (const [w, rs] of byWord) {
   const names = [...new Set(rs.map(r => r.name))]; if (names.length < 2) continue;
   if (rs.every(r => r.brand && r.brand.toLowerCase() === w) && new Set(rs.map(r => r.brand.toLowerCase())).size === 1) continue;
+  if (SHARE_OK.has(w)) continue; // a documented official-name clash (Chinese Fir / Fir Corner)
   shared++; fail(`the word "${w}" is in ${names.length} names: ${names.join(', ')}`);
 }
 if (!shared) pass('no word is shared by two names');
