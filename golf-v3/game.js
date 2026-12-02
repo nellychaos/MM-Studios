@@ -174,8 +174,24 @@ const relief = () => !!(H().spec && H().spec.relief), playsAid = () => typeof AI
 const surfLabel = L => (relief() && L === 'waste' ? 'Scree' : (SIM.SURF[L] || {}).label || L); // v6: the waste on the mountain is loose scree (same lie)
 function playsTo(T, cid) { if (!G.st || !relief() || !playsAid()) return null; const h = H(), b = G.st.ball; return SIM.playsLike(cid || G.club, Math.hypot(T[0] - b[0], T[1] - b[1]), h.h(T[0], T[1]) - h.h(b[0], b[1])); }
 // the auto club for a target: by flat distance, then again by the plays-like distance for that club (twice, as the factor is per club)
-function suggestTo(T, L) { const b = G.st.ball, d = Math.hypot(T[0] - b[0], T[1] - b[1]); let c = SIM.suggest(d, L); if (!relief() || !playsAid() || c === 'P') return c;
-  for (let i = 0; i < 2; i++) c = SIM.suggest(Math.max(1, playsTo(T, c)), L); return c; }
+// v7 (CLUBS.md): SIM.pick, the club that really reaches: the lie and its kind, the club vs lie fit, and at the assisted levels the wind
+// along the shot and the elevation (every course, not only the relief ones). Pro and Elite get the lie only, as before
+const cv = () => RU.clubsV(G.R), lieK = () => G.st ? SIM.lieKind(lie(), G.st.ball, RU.liesV(G.R)) : '';
+function pickOpts(T, L) { const b = G.st.ball, h = H(), o = { kind: G.st ? SIM.lieKind(L, b, RU.liesV(G.R)) : '', clubV: cv(), set: G.set };
+  if (playsAid()) { const w = (G.windInfo || {}).v; if (w) { o.wind = w; o.aim = Math.atan2(T[0] - b[0], T[1] - b[1]) * 180 / Math.PI; } const dz = h.h(T[0], T[1]) - h.h(b[0], b[1]); if (Math.abs(dz) >= 1) o.dz = dz; }
+  return o; }
+function suggestTo(T, L) { const b = G.st.ball, d = Math.hypot(T[0] - b[0], T[1] - b[1]); try { return SIM.pick(d, L, pickOpts(T, L)); } catch (e) { return SIM.suggest(d, L); } }
+// what the club really carries here (the HUD): the lie, its kind and the fit; the wind and the slope too at the assisted levels
+function carryHere(c, L) { if (!c.carry) return 0; const o = pickOpts(G.tgt || H().cup, L); try { return SIM.carryIn(c.id, L, o); } catch (e) { return c.carry * ((SIM.SURF[L] || {}).pow || 1); } }
+// one short line under the club: why this club is weak (or good) from this lie, a flier, the auto pick when the player overrode it
+function clubNote(c, L) { const F = SIM.clubFit(c.id, L, cv()), k = lieK(), n = [];
+  if (F.pow < 1 || F.dif > 1.2) n.push(c.id === 'D' ? (L === 'fairway' || L === 'path' || L === 'fringe' ? '⚠ Driver off the deck: hard to strike' : L === 'bunker' || L === 'pot' ? '⚠ Driver from sand: weak and fat' : '⚠ Driver from the grass: weak and wild')
+    : c.wood ? `⚠ ${c.name} from ${L === 'bunker' || L === 'pot' ? 'sand' : 'the rough'}: ${Math.round(F.pow * 100)}% power` : `${c.name}: a little weak here`);
+  else if (F.pow > 1) n.push(`✓ ${c.name}: built for sand`);
+  else if (cv() === 1 && c.id === 'D' && L !== 'tee') n.push('Driver off the deck');
+  if (k === 'flier' && !(c.id === 'PW' || c.id === 'GW' || c.id === 'SW' || c.id === 'LW')) n.push('Flier: runs long');
+  if (!G.auto && G.st && c.id !== 'P') { const a = suggestTo(H().cup, L); if (a !== c.id) n.push(`Auto: ${SIM.CLUBS[SIM.clubIndex(a)].name}`); }
+  return n.join(' · '); }
 const SW = { tee: '#6FB455', fairway: '#5A9B44', semi: '#4F8B3C', rough: '#3F7D35', fescue: '#B3A766', fringe: '#73AE55', green: '#7DC462', bunker: '#E9DAA9', pot: '#D4C08A', waste: '#C3B289', path: '#A9A397' };
 // swing-engine-perf: hud() runs every frame at the address; a text or style written only when it changes (the same write each frame
 // replaced the text node and dirtied the style and layout of the HUD 60 times a second for nothing)
@@ -193,7 +209,9 @@ function hud() { const h = H(), c = club(), L = lie(), S = SIM.SURF[L] || {}, tp
     tx('lieTip', S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : ''); if (fx && fx.textContent !== t) fx.textContent = t; }
   else { const lk = G.st ? SIM.lieKind(lie(), G.st.ball) : ''; tx('lieTip', (S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : '') + (lk === 'flier' ? ' · flier' : lk === 'plugged' ? ' · plugged' : '')); if ($('lieFx')) tx('lieFx', ''); }
   tx('dPin', fD(distPin())); { const pl = c.id === 'P' ? null : playsTo(h.cup, c.id), sm = $('dist').querySelector('small'); if (sm) { const v = pl != null && Math.abs(pl - distPin()) >= 3 ? `plays ${fD(pl)}` : 'pin'; if (sm.textContent !== v) sm.textContent = v; } } // v6 relief
-  tx('cName', c.name); tx('cCarry', c.id === 'P' ? `${fD(RU.puttMax(distPin()))} max` : fD(c.carry * (S.pow || 1))); 
+  tx('cName', c.name); { const ck = [c.id, L, G.st.ball, G.auto, G.tgt, (G.windInfo || {}).mph, G.hi].join('|'); if (G.cKey !== ck) { G.cKey = ck;
+    tx('cCarry', c.id === 'P' ? `${fD(RU.puttMax(distPin()))} max` : fD(carryHere(c, L)) + (G.auto ? ' · auto' : ''));
+    const ne = $('cNote'), t = c.id === 'P' ? '' : clubNote(c, L); if (ne && ne.textContent !== t) { ne.textContent = t; ne.classList.toggle('warn', t.startsWith('⚠')); ne.classList.toggle('good', t.startsWith('✓')); } } }
   document.body.classList.toggle('full', c.id !== 'P'); }
 function setClub(id, manual) { if (!SIM.allowed(id, lie())) return; G.club = id; G.auto = !manual; retarget(); hud(); preview(G.live); if (manual && G.mode !== 'menu') { scout.beauty(id, G.set); AU.play('ui'); } }
 { const prev = () => { const i = SIM.clubIndex(G.club); if (i < SIM.CLUBS.length - 1 && !G.busy) setClub(SIM.CLUBS[i + 1].id, true); };
@@ -203,6 +221,13 @@ function setClub(id, manual) { if (!SIM.allowed(id, lie())) return; G.club = id;
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (e.button === 0) fn(); });
     b.addEventListener('click', e => { e.stopPropagation(); if (e.detail === 0) fn(); });
     for (const t of ['pointerup', 'touchstart', 'touchend', 'dblclick']) b.addEventListener(t, e => { e.stopPropagation(); if (t !== 'touchstart' && e.cancelable) e.preventDefault(); }, { passive: false }); }
+  // keyboard (v7): Q / ← shorter club, E / → longer, A back to the auto club. Not while typing, flying or in a menu
+  addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || !G.R || !G.st || G.busy || !(G.mode === 'aim' || G.mode === 'putt')) return;
+    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; const k = e.key;
+    if (k === 'q' || k === 'Q' || k === 'ArrowLeft') { prev(); e.preventDefault(); } else if (k === 'e' || k === 'E' || k === 'ArrowRight') { next(); e.preventDefault(); }
+    else if (k === 'a' || k === 'A') { const id = suggestTo(H().cup, lie()); setClub(id, false); G.auto = true; hud(); } });
+  // tap the club name: back to the auto club
+  $('cName').addEventListener('click', e => { e.stopPropagation(); if (G.busy || !G.st || G.auto) return; setClub(suggestTo(H().cup, lie()), false); });
   // HUD taps never reach stage/look gesture handlers
   $('club').addEventListener('pointerdown', e => e.stopPropagation());
   for (const t of ['dblclick', 'gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
@@ -316,7 +341,7 @@ function sweetP() { if (!G.st) return null; const h = H(), b = G.st.ball, cid = 
   if (G.sweet && G.sweet.key === key) return G.sweet; let lo = .02, hi = 1, want, meas;
   if (cid === 'P') { const d = Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]), hc = Object.create(h); hc.cup = [1e6, 1e6]; want = d + .25; const pm = Math.max(8, Math.min(32, d * 2 + 4));
     meas = p => { const r = SIM.shoot(hc, b, G.aim, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie: L, ballV: RU.ballV(G.R) }); return Math.hypot(r.end[0] - b[0], r.end[1] - b[1]); }; }
-  else { want = G.target || 100; meas = p => SIM.shoot(h, b, G.aim, cid, p, 0, 0, w, { lie: L, calm: true, lieV: RU.liesV(G.R), ballV: RU.ballV(G.R) }).carry || 0; }
+  else { want = G.target || 100; meas = p => SIM.shoot(h, b, G.aim, cid, p, 0, 0, w, { lie: L, calm: true, lieV: RU.liesV(G.R), ballV: RU.ballV(G.R), clubV: RU.clubsV(G.R) }).carry || 0; }
   try { if (meas(hi) < want) lo = hi; else for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (meas(m) < want) lo = m; else hi = m; } } catch (e) { return null; }
   const S = SIM.SURF[L] || {}, wm = Math.hypot(w[0], w[1]) * 2.237, al = Math.max(.25, Math.min(1, 1 - (S.acc || 0) / 6 - wm / 40)) * .32;
   return G.sweet = { key, p: (lo + hi) / 2, alpha: al }; }
@@ -506,7 +531,7 @@ function mzPredict() { // landing spot and rollout or check for the selected clu
   if (mzLand.parent !== world.scene) { world.scene.add(mzLand, mzRoll); G.mz.key = null; } /* the world (and its scene) is rebuilt when a round's day differs from today's */
   const key = [G.club, G.aim, G.target, G.st.ball, JSON.stringify(pad.get()), Math.round(G.mz.k * 4)].join('|'); if (G.mz.key === key) return; G.mz.key = key;
   const sw = sweetP(), h = H(); if (!sw) return; const sp = pad.get() || {}, b = G.st.ball; let r;
-  try { r = G.club === 'P' ? SIM.shoot(h, b, G.aim, 'P', sw.p, 0, 0, [0, 0], { puttMax: Math.max(8, Math.min(32, 2 * Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) + 4)), lie: lie(), ballV: RU.ballV(G.R) }) : SIM.shoot(h, b, G.aim, G.club, sw.p, sp.sx || 0, sp.sy || 0, [0, 0], { lie: lie(), calm: true, lieV: RU.liesV(G.R), ballV: RU.ballV(G.R) }); } catch (e) { return; }
+  try { r = G.club === 'P' ? SIM.shoot(h, b, G.aim, 'P', sw.p, 0, 0, [0, 0], { puttMax: Math.max(8, Math.min(32, 2 * Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) + 4)), lie: lie(), ballV: RU.ballV(G.R) }) : SIM.shoot(h, b, G.aim, G.club, sw.p, sp.sx || 0, sp.sy || 0, [0, 0], { lie: lie(), calm: true, lieV: RU.liesV(G.R), ballV: RU.ballV(G.R), clubV: RU.clubsV(G.R) }); } catch (e) { return; }
   const L0 = (r.landings && r.landings[0]) || (G.club === 'P' ? b : null), E = r.end; if (!L0 || !E) return;
   const sc = Math.max(.5, cam.position.distanceTo(W(L0[0], L0[1], h.h(L0[0], L0[1]))) / 80); mzLand.position.copy(W(L0[0], L0[1], h.h(L0[0], L0[1]) + .12)); mzLand.scale.setScalar(sc); mzLand.visible = true;
   const roll = [], n = 24; for (let k = 0; k <= n; k++) { const x = L0[0] + (E[0] - L0[0]) * k / n, y = L0[1] + (E[1] - L0[1]) * k / n; roll.push([x, y, h.h(x, y)]); }

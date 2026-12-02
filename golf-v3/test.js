@@ -5,6 +5,21 @@ const SOLVE = () => HO.SPECS.filter(s => !s.retired && (!onlyC || s.course === o
 const T = (n, f) => { try { f(); } catch (e) { fail++; console.log('FAIL', n, e.message); } };
 T('maths', () => { const { msin, mcos, mexp, mlog } = SIM.DM; for (let x = -7; x < 7; x += .37) { ok(Math.abs(msin(x) - Math.sin(x)) < 1e-9, 'msin ' + x); ok(Math.abs(mcos(x) - Math.cos(x)) < 1e-9, 'mcos ' + x); }
   for (const x of [-3, -.5, 0, .7, 2.2]) ok(Math.abs(mexp(x) - Math.exp(x)) < 1e-9, 'mexp'); for (const x of [.1, 1, 3, 40]) ok(Math.abs(mlog(x) - Math.log(x)) < 1e-9, 'mlog'); });
+T('clubs v7: fit and auto club', () => { const FL = { h: () => 0, surf: () => 'fairway', treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => [0, 0, 1], grad: () => [0, 0], cup: [0, 1e9] };
+  const cy = (id, lie, cv) => SIM.shoot(FL, [0, 0], 0, id, 1, 0, 0, [0, 0], { calm: true, lie, kind: '', lieV: 2, clubV: cv }).carry;
+  for (const c of SIM.CLUBS) if (c.carry) ok(Math.abs(cy(c.id, 'fairway', 1) - c.carry) < 2, c.id + ' fit version 1 carries the table from the fairway');
+  ok(cy('D', 'rough', 2) < cy('5W', 'rough', 2) && cy('3W', 'rough', 2) < cy('5W', 'rough', 2), 'v2: the 5 wood is the long club out of the rough, not the driver or 3 wood');
+  ok(cy('D', 'bunker', 2) < cy('4i', 'bunker', 2) && cy('3W', 'bunker', 2) < cy('5i', 'bunker', 2), 'v2: a wood from a fairway bunker is beaten by a long iron');
+  ok(cy('SW', 'bunker', 2) > cy('SW', 'bunker', 1) * 1.08 && cy('LW', 'bunker', 2) > cy('LW', 'bunker', 1), 'v2: the sand and lob wedges keep more speed in sand');
+  ok(SIM.clubFit('D', 'tee', 2).pow === 1 && SIM.clubFit('D', 'fairway', 1).pow === 1, 'no fit off the tee, none in version 1');
+  ok(RU.clubsV(RU.round('2026-12-06', 'daily')) === 1 && RU.clubsV(RU.round(RU.CLUBS_FROM, 'daily')) === 2, 'ranked days before CLUBS_FROM keep version 1');
+  for (const L of ['fairway', 'semi', 'rough', 'bunker', 'waste']) for (const d of [150, 190, 230, 300]) ok(SIM.pick(d, L, { clubV: 2 }) !== 'D', 'auto club: no driver off the deck (' + L + ' ' + d + ')');
+  ok(SIM.pick(320, 'tee', { clubV: 2 }) === 'D' && SIM.pick(150, 'tee', { clubV: 2 }) !== 'D', 'auto club: the driver on a long tee shot only');
+  ok(SIM.pick(25, 'bunker', { clubV: 2 }) === 'SW' && SIM.pick(8, 'green') === 'P', 'auto club: sand wedge from a greenside bunker, putter on the green');
+  for (const L of ['rough', 'bunker']) ok(!/^(D|3W)$/.test(SIM.pick(200, L, { clubV: 2 })), 'auto club: no driver or 3 wood from ' + L);
+  ok(SIM.clubIndex(SIM.pick(140, 'fairway', { clubV: 2, wind: [0, -8], aim: 0 })) < SIM.clubIndex(SIM.pick(140, 'fairway', { clubV: 2 })) && SIM.clubIndex(SIM.pick(140, 'fairway', { clubV: 2, wind: [0, 8], aim: 0 })) > SIM.clubIndex(SIM.pick(140, 'fairway', { clubV: 2 })), 'auto club: more club into the wind, less downwind');
+  ok(SIM.clubIndex(SIM.pick(140, 'fairway', { clubV: 2, dz: 15 })) < SIM.clubIndex(SIM.pick(140, 'fairway', { clubV: 2, dz: -15 })), 'auto club: more club uphill than downhill');
+  for (const L of ['tee', 'fairway', 'rough', 'bunker']) for (let d = 20; d < 200; d += 9) { const c = SIM.pick(d, L, { clubV: 2 }), r = SIM.carryIn(c, L, { clubV: 2 }), lc = SIM.CLUBS.filter(k => k.carry && SIM.allowed(k.id, L)); ok(r >= d * .97 || c === lc.find(k => !(k.id === 'D' && L !== 'tee') && !(L === 'rough' && k.id === '3W') && !(L === 'bunker' && /W$/.test(k.id))).id, `auto club reaches ${d} m from the ${L} (${c} ${r.toFixed(0)} m)`); } });
 T('surfaces', () => { const need = ['tee', 'fairway', 'semi', 'rough', 'fescue', 'fringe', 'green', 'bunker', 'pot', 'waste', 'path', 'water', 'ob']; for (const s of need) ok(SIM.SURF[s] && SIM.SURF[s].label, 'surface ' + s);
   ok(SIM.SURF.fescue.pow < SIM.SURF.rough.pow && SIM.SURF.rough.pow <= SIM.SURF.semi.pow && SIM.SURF.semi.pow <= SIM.SURF.fairway.pow, 'power order by lie');
   ok(SIM.SURF.pot.pow < SIM.SURF.bunker.pow, 'pot harder than bunker'); ok(!SIM.allowed('D', 'pot') && SIM.allowed('SW', 'pot'), 'pot limits the club');

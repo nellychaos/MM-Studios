@@ -134,15 +134,29 @@
   function slopeFx(club, st) { const c = v => Math.max(-SLOPE_MAX, Math.min(SLOPE_MAX, +v || 0)), up = c(st && st.up), side = c(st && st.side);
     return { dir: -side * (SLOPE.side + club.loft * SLOPE.sideLoft), la: up * SLOPE.la, smash: up > 0 ? 1 - up * SLOPE.upPow : 1, spin: up < 0 ? 1 + up * SLOPE.downSpin : 1, up, side }; }
   function allowed(id, lie) { const m = (SURF[lie] || {}).max; return !m || clubIndex(id) >= clubIndex(m) || id === 'P'; }
+  // ---- club vs lie fit (clubs version 2, rules.js clubsV / CLUBS_FROM; version 1 = none, so every older ranked day replays exactly) ----
+  // On top of the surface (SURF): pow = club speed kept, dif = x the club's strike difficulty (mishit odds and scatter), fat = added fat
+  // chance. A driver is a tee club: off the deck it is hard to strike, from the rough or sand it is weak and wild. The long woods choke in
+  // the rough (the 5 wood's shallow sole is the rough club). The sand and lob wedges' bounce glides through sand: more speed kept, no extra fat.
+  const FIT = {
+    D:  { fairway: [.94, 1.5, 0], semi: [.92, 1.6, .02], rough: [.86, 1.8, .1], fescue: [.8, 2, .15], bunker: [.78, 2, .2], pot: [.7, 2, .25], waste: [.9, 1.4, .05], path: [.94, 1.3, 0], fringe: [.9, 1.4, 0] },
+    '3W': { semi: [.97, 1.1, 0], rough: [.9, 1.3, .04], fescue: [.8, 1.5, .08], bunker: [.82, 1.5, .1], pot: [.7, 1.6, .15], waste: [.96, 1.1, 0] },
+    '5W': { rough: [.96, 1.1, 0], fescue: [.88, 1.3, .04], bunker: [.9, 1.3, .05], pot: [.8, 1.4, .08] },
+    '4i': { rough: [.97, 1.1, 0], bunker: [.98, 1.05, 0] },
+    GW: { bunker: [1, 1, -.03], pot: [1, 1, -.03] },
+    SW: { bunker: [1.1, .8, -.1], pot: [1.15, .8, -.1], rough: [1, .9, 0], fescue: [1.04, .9, 0] },
+    LW: { bunker: [1.06, .85, -.08], pot: [1.1, .85, -.08], rough: [1, .9, 0], fescue: [1.03, .9, 0] } };
+  const FIT0 = { pow: 1, dif: 1, fat: 0 };
+  function clubFit(id, lie, cv) { const r = cv === 2 && FIT[id] && FIT[id][lie]; return r ? { pow: r[0], dif: r[1], fat: r[2] } : FIT0; }
 
   function speedFor(c, p) { if (p < 0) return c.spd[-1 - p]; if (!c.spd || c.spd.length < 21) return 1; const f = Math.max(0, Math.min(1, p)) * 20, i = Math.min(19, Math.floor(f)), u = f - i; return c.spd[i] * (1 - u) + c.spd[i + 1] * u; }
   // ---- the strike: impact -> face/path (D-plane) -> launch. st = resolved gesture { path, q, sx, sy, fight } (swing.js); flush when calm ----
   // n(): a fixed pseudo-normal from the shot numbers, so the same input always strikes the same spot
-  function strike(club, p, sx, sy, lie, st, seed, flush, lk, M, lv) {
-    M = M || modsFor('starter'); const v2 = lv === 2, SF = v2 && st && !flush ? slopeFx(club, st) : null; const fg = 1 - M.forg, wk = 1 + M.work;
-    const L = SURF[lie] || SURF.rough, q = flush || !st ? 1 : st.q == null ? 1 : st.q, bad = Math.min(1, (1 - q) * (club.dif || 1) * fg);
+  function strike(club, p, sx, sy, lie, st, seed, flush, lk, M, lv, cv) {
+    M = M || modsFor('starter'); const F = clubFit(club.id, lie, cv), v2 = lv === 2, SF = v2 && st && !flush ? slopeFx(club, st) : null; const fg = 1 - M.forg, wk = 1 + M.work;
+    const L = SURF[lie] || SURF.rough, q = flush || !st ? 1 : st.q == null ? 1 : st.q, bad = Math.min(1, (1 - q) * (club.dif || 1) * F.dif * fg);
     const n = k => (u01(seed, k, 1, 2) + u01(seed, k, 3, 4) + u01(seed, k, 5, 6) - 1.5) * 1.41, uu = k => u01(seed, k, 7, 8);
-    const fr = speedFor(club, p), cs = club.cs * fr * L.pow;                                // same fraction of pullback = same fraction of carry
+    const fr = speedFor(club, p), cs = club.cs * fr * L.pow * F.pow;                                // same fraction of pullback = same fraction of carry
     const path = (st ? Math.max(-12, Math.min(12, st.path * .3 * wk)) : 0) + (flush ? 0 : (1 + bad * 3) * n(4));        // club path, deg (+ in-to-out), plus swing-to-swing scatter
     const ftp = sx * .45 * wk + (flush ? 0 : (.8 + bad * 4) * n(3));                    // face to path from the strike shape (sx < 0 = draw), plus face scatter                                                                      // face to path from the strike shape (sx < 0 = draw = face closed to path)
     const sig = flush ? 0 : (3 + bad * 13) * fg, ix = sig * n(1) + (st && st.fight ? st.fight * 6 : 0), iz = sig * .7 * n(2) + sy * .4;  // impact mm: toe +, high +
@@ -163,7 +177,7 @@
     else { const K = LIES[lk]; if (K && !(K.wedge === 0 && wedge)) { smash *= K.smash; rpm *= K.spin; la += K.la; }   // v2: the lie kind (LIES)
       if (SF) { dir += SF.dir; la += SF.la; smash *= SF.smash; rpm *= SF.spin; } }                 // v2: the slope at the ball
     const punch = !club.wood && !wedge && sy <= -6; if (punch) { la -= 3; dl -= 3; rpm *= .8; smash *= .97; }   // punch (low strike, hands ahead): under the branches
-    let out = 'flush'; if (!flush) { const u = uu(9), sand = lie === 'bunker' || lie === 'pot', pf = bad * .35 + (sand ? .12 : lie === 'rough' ? .04 : 0), pt = bad * .3, pk = bad > .5 ? (bad - .5) * .3 : 0, ps = bad > .6 && !club.wood ? (bad - .6) * .15 : 0;
+    let out = 'flush'; if (!flush) { const u = uu(9), sand = lie === 'bunker' || lie === 'pot', pf = Math.max(0, bad * .35 + (sand ? .12 : lie === 'rough' ? .04 : 0) + F.fat * (F.fat > 0 ? 1 : bad * 2 > 1 ? 1 : bad * 2)), pt = bad * .3, pk = bad > .5 ? (bad - .5) * .3 : 0, ps = bad > .6 && !club.wood ? (bad - .6) * .15 : 0;
       if (u < ps) { out = 'shank'; dir += 30 + 10 * uu(10); smash *= .5; rpm *= .7; }
       else if (u < ps + pk) { out = 'top'; la = 1.5 + uu(11) * 2; smash *= .55; rpm = 1200; }
       else if (u < ps + pk + pf) { out = 'fat'; smash *= .62 + .2 * uu(12); rpm *= 1.05; la += 1.5; }
@@ -193,7 +207,8 @@
     const kd = AK * cd * sp, kl = AK * cl * sp * sp / ll;
     acc[0] = -kd * rx + kl * lx; acc[1] = -kd * ry + kl * ly; acc[2] = -G - kd * rz + kl * lz; }
   // one shot. hole: { h, surf, grad, normal, treesNear, inBounds, inCup, cup, green:{speed, grain} }
-  // o: { lie, still (no wind, no spread: the aim guide), puttMax, ms (swipe time: a rushed swipe spreads more) }
+  // o: { lie, still (no wind, no spread: the aim guide), puttMax, ms (swipe time: a rushed swipe spreads more), clubV (2 = the club vs lie fit),
+  // kind (the lie kind, overriding the one at the ball: the auto club's flat-ground carry only; never set on a stroke) }
   function shoot(hole, ball, aimDeg, club, p, sx, sy, wind, o = {}) {
     if (typeof club === 'string') club = CLUBS[clubIndex(club)];
     const lie = o.lie || hole.surf(ball[0], ball[1]), trace = [], out = { trace, landings: [], club: club.id, lie }; if (o.noPin) out.noPin = true;
@@ -201,7 +216,7 @@
     if (club.id === 'P') { const mu = greenMu(hole), d0 = p * p * (o.puttMax || 12); out.carry = 0; // push speed = ball speed, so pace is a distance squared
       const pl = putter(o.strike, o.still || o.calm, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1], modsFor(o.set, o.up)); out.launch = pl; const pa = rad(90 - aimDeg - pl.dir);
       out.bv = o.ballV === 1 ? 1 : 2; return roll(hole, x, y, mcos(pa), msin(pa), puttV(d0, mu) * pl.k, out); } // putt power = roll distance on a flat green
-    const L = SURF[lie] || SURF.rough, flush = !!(o.still || o.calm), lv = o.lieV === 2 ? 2 : 1, lk = lieKind(lie, ball, lv), Ln = strike(club, p, sx, sy, lie, o.strike, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1] + sx * 5 + sy * 11, flush, lk, modsFor(o.set, o.up), lv); out.lieKind = lk; // o.lieV: rules.js liesV (1 when absent: the old lie)
+    const L = SURF[lie] || SURF.rough, flush = !!(o.still || o.calm), lv = o.lieV === 2 ? 2 : 1, lk = o.kind != null ? o.kind : lieKind(lie, ball, lv), Ln = strike(club, p, sx, sy, lie, o.strike, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1] + sx * 5 + sy * 11, flush, lk, modsFor(o.set, o.up), lv, o.clubV === 2 ? 2 : 1); out.lieKind = lk; // o.lieV: rules.js liesV (1 when absent: the old lie)
     out.launch = Ln; const bv = out.bv = o.ballV === 1 ? 1 : 2; // o.ballV: the ball version (rules.js ballV); 2 unless told 1
     let spread = 0; if (!flush) { const K = lv === 2 && LIES[lk], acc = (L.acc || 0) + (o.ms && o.ms < 140 ? 2 : 0) + (o.acc || 0) * (o.strike ? .4 : 1) + (K && !(K.wedge === 0 && WEDGE[club.id]) ? K.acc : 0); spread = (u01(aimDeg, p, sx * 7 + sy, ball[0] * 3 + ball[1]) * 2 - 1) * acc; }
     const a = rad(aimDeg + Ln.dir + spread), lr = rad(Ln.la), ca = mcos(lr);
@@ -350,6 +365,21 @@
       for (let i = 0; i < 26; i++) { c.spd[k] = (lo + hi) / 2; const r = shoot(FLAT, [0, 0], 0, c, -1 - k, 0, 0, [0, 0], { still: true, lie: 'fairway' }); if (r.carry > want) hi = c.spd[k]; else lo = c.spd[k]; } c.spd[k] = Math.round(c.spd[k] * 1e5) / 1e5; } }
   function suggest(dist, lie) { if (lie === 'green' || (lie === 'fringe' && dist < 14)) return 'P'; const L = CLUBS.filter(c => c.carry && allowed(c.id, lie)), pw = (SURF[lie] || {}).pow || 1;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].carry * pw >= dist * .97) return L[i].id; return L[0].id === 'D' && lie !== 'tee' ? '3W' : L[0].id; }
+  // ---- the auto club (v7, game.js; never a stroke: rules.js keeps suggest for a bad club in a log). The club whose full, flush carry in
+  // these conditions covers the plays-like distance: the lie and its kind (flier, plugged ...), the club fit (o.clubV), the wind along the
+  // shot (o.wind, o.aim) and the elevation (o.dz, playsLike). Carries come from this sim on flat ground, cached. Never the driver off the
+  // tee; no long wood out of the rough or sand when a shorter club is near; the sand wedge for a greenside bunker shot.
+  const PICKC = {}, AUTO_SKIP = { semi: { D: 1 }, rough: { D: 1, '3W': 1 }, fescue: { D: 1, '3W': 1, '5W': 1 }, bunker: { D: 1, '3W': 1, '5W': 1 }, pot: { D: 1, '3W': 1, '5W': 1 } };
+  function carryIn(id, lie, o = {}) { const w = o.wind || [0, 0], a = o.aim || 0, k = [id, lie, o.kind || '', o.clubV === 2 ? 2 : 1, o.set || '', Math.round(w[0] * 2), Math.round(w[1] * 2), Math.round(a / 5)].join('|');
+    if (PICKC[k] != null) return PICKC[k]; const c = CLUBS[clubIndex(id)]; if (!c || !c.carry) return 0;
+    const r = shoot(FLAT, [0, 0], Math.round(a / 5) * 5, c, 1, 0, 0, [Math.round(w[0] * 2) / 2, Math.round(w[1] * 2) / 2], { calm: true, lie, kind: o.kind || '', lieV: 2, clubV: o.clubV, set: o.set });
+    return PICKC[k] = r.carry || 0; }
+  function pick(dist, lie, o = {}) { if (lie === 'green' || (lie === 'fringe' && dist < 14)) return 'P';
+    const sk = AUTO_SKIP[lie] || {}; let L = CLUBS.filter(c => c.carry && allowed(c.id, lie) && !(c.id === 'D' && lie !== 'tee'));
+    const want = c => o.dz ? playsLike(c.id, dist, o.dz) : dist, reach = c => carryIn(c.id, lie, o) >= want(c) * .97;
+    if ((lie === 'bunker' || lie === 'pot') && allowed('SW', lie) && want(CLUBS[clubIndex('SW')]) <= 45) return 'SW';
+    for (let i = L.length - 1; i >= 0; i--) if (reach(L[i])) { if (sk[L[i].id]) { const j = L.findIndex(c => !sk[c.id]); if (j >= 0) return L[j].id; } return L[i].id; }
+    const j = L.findIndex(c => !sk[c.id]); return (j >= 0 ? L[j] : L[0]).id; }
   // v6 elevation 'plays like' (the aim label, the auto club and the solver; never a stroke): how many metres of flat carry one metre of drop
   // or climb is worth for a club, from this sim itself: a flush, still-air full strike onto a ramp that falls 40 m (or climbs 20 m) over the
   // club's carry. A drop is worth more for a long club (shallow landing) than for a wedge (steep landing).
@@ -361,6 +391,6 @@
     const c0 = carry(0); return ELEV[id] = [(carry(-40) - c0) / 40, (c0 - carry(20)) / 20]; }
   // the flat distance that needs the same club and strike as d metres to a point dz metres higher (+) or lower (-)
   const playsLike = (id, d, dz) => { const k = elevK(id); return d + dz * (dz < 0 ? k[0] : k[1]); };
-  const API = { SETS, MOD_BOUNDS, modsFor, setOf, CLUBS, SURF, DM, shoot, strike, lieKind, LIES, LIE_ODDS, SLOPE, SLOPE_MAX, slopeFx, speedFor, AP, suggest, allowed, clubIndex, u01, treeHit, RC, RB, greenMu, stimpOf, puttV, muForStimp, elevK, playsLike };
+  const API = { SETS, MOD_BOUNDS, modsFor, setOf, CLUBS, SURF, DM, shoot, strike, lieKind, LIES, LIE_ODDS, SLOPE, SLOPE_MAX, slopeFx, speedFor, AP, suggest, pick, carryIn, clubFit, FIT, allowed, clubIndex, u01, treeHit, RC, RB, greenMu, stimpOf, puttV, muForStimp, elevK, playsLike };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.GolfSim = API;
 })(typeof window !== 'undefined' ? window : globalThis);

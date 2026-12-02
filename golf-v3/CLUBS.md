@@ -179,3 +179,24 @@ To add a set: add an entry to `SETS` in sim.js with a lower-case dashed id, a na
 - Start line: the face share now falls with loft (0.88 - 0.003 x loft: driver 85%, 7 iron 79%, lob wedge 70%; TrackMan is about 85% for driver and 75% for irons). It used to be a flat 85% for woods and 80% for irons.
 - Gear effect: a toe strike used to start the ball left. It now starts right (the face twists open) and draws back with the toe-draw axis tilt. Heel strikes are the mirror image.
 - Kept: dynamic loft and attack angle per club (launch = 0.85 x dynamic loft + 0.15 x attack angle), the D-plane spin axis atan(face-to-path / spin loft), vertical gear (high on the face: more launch, less spin) and smash per club from the table (driver 1.49, 7 iron 1.37, wedges 1.1 to 1.23) with a quadratic off-centre loss.
+
+## v7 clubs pass (2026-12-02)
+
+**Club vs lie fit** (`sim.js` FIT / `clubFit`, versioned: `rules.js` `clubsV`, `CLUBS_FROM = '2026-12-07'`). Ranked Dailies and Weekends
+before CLUBS_FROM play version 1 (no fit), so every replay and the lie/drop goldens are unchanged; Free play and the Range play version 2.
+Each entry is `[pow, dif, fat]`: club speed kept on top of the surface's own `pow`, a multiplier on the club's strike difficulty, and an added fat chance.
+- Driver: a tee club. Off the deck 94% and 1.5x as hard; from the rough 86% and 1.8x (+10% fat); from a bunker 78% and 2x (+20% fat).
+- 3 wood chokes in the rough (90%) and sand (82%); the 5 wood's shallow sole is the long club out of the rough (96%).
+- Sand and lob wedges: bounce glides through sand, 110% / 106% speed kept in a bunker (115% / 110% in a pot) and less fat; SW/LW are steadier in the rough.
+- Flush full carries (`node tools/swing/clubs-diag.js`): from a bunker D 88, 3W 85, 5W 100, 4i 106 m; from the rough D 100, 3W 93, 5W 111 m.
+
+**Auto club** (`SIM.pick`, used by game.js; `SIM.suggest` stays as it was for rules.js's bad-club fallback). The shortest club whose full,
+flush carry in these conditions covers 97% of the plays-like distance. Carries come from this sim on flat ground (cached): the lie, the lie
+kind (flier, buried, plugged ...), the fit, and at the assisted levels the wind along the shot and the elevation (`playsLike`, now on every
+course, not only the relief ones). Pro and Elite get the lie only. Never the driver off the deck; no D/3W from the rough, no wood from sand
+when a shorter club reaches; the sand wedge for a bunker shot of 45 m or less.
+
+**HUD.** The carry under the club is what it really carries here (lie, kind, fit; wind and slope at the assisted levels) and says `auto`
+when the game picked it. A note line says why a club is weak from this lie (⚠ Driver off the deck, ⚠ 3 wood from the rough: 90% power),
+when one is built for it (✓ Sand wedge: built for sand), a flier, and the auto pick when the player overrode it. Keyboard: Q / ← shorter,
+E / → longer, A back to the auto club; tapping the club name also goes back to auto.
