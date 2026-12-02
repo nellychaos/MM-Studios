@@ -738,7 +738,16 @@ export const COURSE_LOOK = {
     g: [.04, -.02, .03, 0, .018, .006, .02], mist: .6 },
   // swing-atmosphere: Arvenwald, cold clear mountain light: a high white sun, crisp dark shadows, a deep blue sky, a long clear view
   alpine: { el: 52, sun: '#F2F6FF', sk: .3, si: 1.05, hs: '#C4D8F0', hk: .3, hg: '#5E6A58', gk: .15, hi: 1, ex: 1.02, haze: '#DCE8F2', hk2: .45, hor: '#E2EEF8', hork: .45, zen: '#2458C0', zk: .3, cover: .3, fogN: 1.1, fogF: 1.15, shadow: 2048, shI: .95, vig: 'rgba(16,36,70,.24)',
-    g: [.07, .06, -.03, 0, 0, .006, .028] } };
+    g: [.07, .06, -.03, 0, 0, .006, .028] },
+  // swing-visuals: Augusta National, a clear Georgia spring afternoon: a warm gold sun through the pines, a green bounce off the lush turf,
+  // cool blue-green shade under the trees (the shadow tint), a soft green-gold haze in the far pines; the greens and the white sand pop
+  augusta: { el: 40, sun: '#FFE0B0', sk: .38, si: 1.03, hs: '#D4E2D6', hk: .25, hg: '#3E5A2A', gk: .35, hi: .98, ex: 1.0, haze: '#DCE4CC', hk2: .5, hor: '#E8EAD2', hork: .4, zen: '#2A62C0', zk: .3, cover: .22, fogN: .85, fogF: 1, shadow: 2048, shI: .88, vig: 'rgba(30,40,14,.26)',
+    g: [.1, .05, .025, 0, -.004, .01, .02], mist: .3 },
+  // swing-visuals: The Lakes, Sydney: high, bright coastal light (a neutral white sun, not the cool silver of the links mood it shares), a deep
+  // Pacific-blue sky, crisp short shadows, a pale salt haze far off; the kikuyu and the bold sand stay bright without washing out
+  lakes: { el: 56, sun: '#FFF4E2', sk: .45, si: 1.04, hs: '#C6DAEE', hk: .25, hg: '#7A7046', gk: .3, hi: 1.0, ex: .98, haze: '#D8E6EE', hk2: .5, hor: '#E2ECF2', hork: .45, zen: '#1E5CC8', zk: .4, cover: .28, fogN: 1, fogF: 1.1, shadow: 2048, shI: .92, vig: 'rgba(14,34,60,.22)',
+    g: [.08, .06, .01, 0, -.006, .004, .026] } };
+COURSE_LOOK.augusta_front = COURSE_LOOK.augusta; COURSE_LOOK.lakes_front = COURSE_LOOK.lakes;   // the front nines share their course's light
 // g (swing-atmosphere): the colour grade [saturation, contrast, warmth, -, shadow tint r, g, b], all 0 = none; mist: ground mist in the hollows
 // (atmos.js; the larger of this and the time of day's), mistW: only over the water
 const courseOf = H => (H && H.spec && H.spec.course) || 'scout';
@@ -883,10 +892,10 @@ function terrainMat(world, GR) { const m = new THREE.MeshLambertMaterial({ verte
   m.userData.splat = tex;
   const PA = SPLAT.map(k => COL[k][0].clone()), PB = SPLAT.map(k => COL[k][1].clone()), LOWQ = !!(world.Q && world.Q.ground === 'low'), WB = !!QT.wetBank;
   const SU = { uGT: { value: GT }, uS0: { value: tex[0] }, uS1: { value: tex[1] }, uS2: { value: tex[2] }, uSG: { value: new THREE.Vector4(SP.x0, SP.y0, SP.nx, SP.ny) }, uPA: { value: PA }, uPB: { value: PB } };
-  const LIED = !!QT.lieDetail; m.customProgramCacheKey = () => 'swing-terrain-v3' + (LOWQ ? '-low' : '') + (LIED ? '-lie' : '') + (WB ? '-wb' : '');
+  const LIED = !!QT.lieDetail; m.customProgramCacheKey = () => 'swing-terrain-v4' + (LOWQ ? '-low' : '') + (LIED ? '-lie' : '') + (WB ? '-wb' : '');
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, SU, LIED ? LIE_U : {}); s.vertexShader = 'attribute vec4 aR; attribute float aW; varying vec4 vR; varying float vW; varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = aR; vW = aW; vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = `uniform sampler2D uGT, uS0, uS1, uS2; uniform vec4 uSG; uniform vec3 uPA[11], uPB[11]; uniform float uRK; uniform float uCloud; uniform float uTime; uniform float uWind; uniform float uGust; uniform vec2 uWDir; varying vec4 vR; varying float vW; varying vec3 vWP;${LIED ? ' uniform vec4 uLie, uLieK;' : ''}
+    Object.assign(s.uniforms, U, SU, LIED ? LIE_U : {}); s.vertexShader = 'attribute vec4 aR; attribute float aW; varying vec4 vR; varying float vW; varying vec3 vWP; varying vec3 vWN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = aR; vW = aW; vWP = (modelMatrix * vec4(transformed, 1.)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    s.fragmentShader = `uniform sampler2D uGT, uS0, uS1, uS2; uniform vec4 uSG; uniform vec3 uPA[11], uPB[11]; uniform float uRK; uniform float uCloud; uniform float uTime; uniform float uWind; uniform float uGust; uniform vec2 uWDir; varying vec4 vR; varying float vW; varying vec3 vWP; varying vec3 vWN;${LIED ? ' uniform vec4 uLie, uLieK;' : ''}
 ${GUST_GLSL}const vec4 WK[11] = vec4[11](${WKS});
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
@@ -905,7 +914,7 @@ vec4 cut(vec4 m){ vec4 a = fwidth(m) * .7 + .015; return smoothstep(.5 - a, .5 +
   float nz = 1. + .035 * sin(p.x * 1.9 + p.y * 2.7) + .03 * sin(p.x * .7 - p.y * 1.3);
   float A[11]; A[0] = a0.x; A[1] = a0.y; A[2] = a0.z; A[3] = a0.w; A[4] = a1.x; A[5] = a1.y; A[6] = a1.z; A[7] = a1.w; A[8] = a2.x; A[9] = a2.y; A[10] = a2.z;
   vec3 c = diffuseColor.rgb * rW, ty = vec3(0.); vec4 S = vec4(0., 0., 0., rW); float tw = 0.;
-  for (int t = 0; t < 11; t++) { float w = A[t]; if (w <= 0.) continue; vec3 ci = mix(uPA[t], uPB[t], t <= 1 ? kF : t == 4 ? kG : kR); if (t == 7 && mod(p.x * 7.1 + p.y * 3.3, 1.7) < .25) ci *= .82; if (t == 8) ci *= 1.12;
+  for (int t = 0; t < 11; t++) { float w = A[t]; if (w <= 0.) continue; vec3 ci = mix(uPA[t], uPB[t], t <= 1 ? kF : t == 4 ? kG : kR); if (t <= 1 || t == 4) ci = mix((uPA[t] + uPB[t]) * .5, ci, 1.3);   /* swing-visuals: crisper mowing stripes */ if (t == 7 && mod(p.x * 7.1 + p.y * 3.3, 1.7) < .25) ci *= .82; if (t == 8) ci *= 1.12;
     ty += ci * w; S += WK[t] * w; tw += w; }
   c += mix(ty * nz, vR.rgb * tw, vR.a);
   float grS = m1.x + m0.w * .35, saS = m1.y + m1.z + m1.w * .6, moS = m0.x + m0.y + m0.z * .45 + m0.w * .8, pathW = A[8], waterW = A[10];   // soft: the bands at the edges
@@ -933,7 +942,9 @@ ${LOWQ ? '' : `  c *= 1. + mo * (nr * (vn(p * 7.) - .5) * .12 + md * (vn(p * 1.4
   c *= 1. - uCloud * smoothstep(.48, .68, fbm(p * .0045 + uTime * vec2(.006, .003) * 6.));          // cloud shadows sweeping over the ground
   { vec3 tn = normalize(cross(dFdx(vWP), dFdy(vWP))); if (tn.y < 0.) tn = -tn; float sl = 1. - tn.y;
     c *= 1. - smoothstep(.0, .35, sl) * .22;   // slopes read darker, like a painted relief
-    c *= .94 + .12 * smoothstep(-.1, .2, dot(tn, normalize(vec3(.45, .78, -.43)))) * smoothstep(.02, .2, sl) + .06 * (1. - smoothstep(.02, .2, sl)); }
+    c *= .94 + .12 * smoothstep(-.1, .2, dot(tn, normalize(vec3(.45, .78, -.43)))) * smoothstep(.02, .2, sl) + .06 * (1. - smoothstep(.02, .2, sl));
+    { vec3 sn = normalize(vWN); float rl = clamp(dot(sn.xz, normalize(vec2(.45, -.43))) * 14., -.7, .7);   // swing-visuals: the green's and fairway's gentle slopes read in the shading (smooth vertex normals, exaggerated), for aiming and putting
+      c *= 1. + rl * (gr * .1 + mo * .05) * md * (1. - smoothstep(.06, .2, sl)); } }
   c *= 1. - smoothstep(.5, .8, saS) * (1. - smoothstep(.85, 1., saS)) * .1 * sa;                                             // bunker-face occlusion
   c *= 1. - .22 * smoothstep(.3, .5, grS) * (1. - smoothstep(.5, .7, grS)) * md;                     // v3n: painted edge line round the green, on its edge
   c = mix(c, c * vec3(1.08, 1.02, .9), sa * .6);                                 // warmer toy sand

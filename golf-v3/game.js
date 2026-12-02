@@ -59,8 +59,18 @@ $('sky').textContent = `${KEY} · ${SKYTXT(RU.skyFor(KEY))}`;
 // ---------- ball, lines, ghost ----------
 // ball and cup at true scale, matching the sim
 const BR = SIM.RB; // true scale, the sim's 42.67 mm ball (the cup is 108 mm, world.js)
-const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true })); ball.renderOrder = 8; G.ball = ball;
-const shadow = new THREE.Mesh(new THREE.CircleGeometry(BR * 1.1, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2;
+// swing-visuals: the ball is still one unlit basic material (no light cost), shaded in its own shader: a soft rim, a lit crown and a faint
+// cool underside, so it reads as a sphere against the sky and the turf instead of a flat white disc. Its shadow has a soft edge and a dark
+// contact core, so a ball at rest sits on the grass. Same draw calls, same programs count (one each)
+const ballMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true }); ballMat.customProgramCacheKey = () => 'swing-ball-v1';
+ballMat.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vBN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBN = normalize(normalMatrix * normal);');
+  s.fragmentShader = 'varying vec3 vBN;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { vec3 n = normalize(vBN); float f = clamp(n.z, 0., 1.), up = n.y; diffuseColor.rgb *= mix(.66, 1., smoothstep(.0, .55, f)) * (1. + .06 * max(up, 0.)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.9, .93, 1.), smoothstep(.1, -.7, up) * .6); }`); };
+const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), ballMat); ball.renderOrder = 8; G.ball = ball;
+const shadowMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .5, depthWrite: false }); shadowMat.customProgramCacheKey = () => 'swing-ball-shadow-v1';
+shadowMat.onBeforeCompile = s => { s.vertexShader = 'varying vec2 vSP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSP = position.xy / ' + (BR * 1.5).toFixed(5) + ';');
+  s.fragmentShader = 'varying vec2 vSP;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n { float r = length(vSP); diffuseColor.a *= (1. - smoothstep(.35, 1., r)) * (.55 + .45 * (1. - smoothstep(.2, .55, r))); }'); };
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(BR * 1.5, 20), shadowMat); shadow.rotation.x = -Math.PI / 2;
 const mkLine = (c, o) => { const l = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false })); l.renderOrder = 5; return l; };
 const trail = mkLine('#FFFFFF', .9), aimLine = mkLine('#FFD24A', .95), ghostG = new THREE.Group();
 // the ghost's flights on a hole: one LineSegments for all its shown strokes (one draw call; was a Line per stroke), shot by shot (drawGhost)
