@@ -2,7 +2,7 @@
 // the same point"). One card for the card between holes (game.js holeDone) and the end of a round (ui/ui.js end): a printed club
 // scorecard on cream paper. Rows: hole, name, length, par, the score with the golf marks (eagle or better: two rings; birdie: a ring;
 // par: plain; bogey: a box; double bogey or worse: two boxes), putts, and the running score to par. Holes not played yet are blank.
-// A 9-hole round (Weekend 9, a course) gets Out and Total columns; 3 holes get Total. fieldHTML() is the field at the same point
+// A 9-hole round (Weekend 9, a course) gets Out and Total columns; 18 holes get Out, In and Total; 3 holes get Total. fieldHTML() is the field at the same point
 // (api/_lib/field.js): the place after this hole, the spread, the leader, the field's average on the hole and the friends.
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const toParText = d => (d === 0 ? 'E' : d > 0 ? '+' + d : String(d));
@@ -13,31 +13,35 @@ const ord = n => { const t = n % 100, u = n % 10; return n + (t > 10 && t < 14 ?
 // o: { holes: [hole objects: name, par, length], strokes: [n per played hole], putts: [n], now: index of the hole just finished
 // (highlighted), title, dist: metres -> text, extra: [{ label, strokes: [n] }] (a friend's ghost), pb: Set of hole indexes }
 export function cardHTML(o) {
-  const H = o.holes, N = H.length, st = o.strokes || [], pu = o.putts || [], dist = o.dist || (m => Math.round(m) + ' m'), nine = N === 9;
-  const cols = nine ? [...H.keys()].slice(0, 9) : [...H.keys()];
+  const H = o.holes, N = H.length, st = o.strokes || [], pu = o.putts || [], dist = o.dist || (m => Math.round(m) + ' m'), nine = N === 9, eighteen = N === 18;
+  const first = o.start || 1; // the number of the first hole (a back nine starts at 10, Amen Corner at 11)
+  // the sum columns after the holes: 9 holes get Out and Total, 18 get Out after the 9th, In after the 18th and Total; others Total
+  const ins = eighteen ? { 8: 'Out', 17: 'In' } : nine ? { 8: 'Out' } : {}, spans = eighteen ? { Out: [0, 9], In: [9, 18] } : { Out: [0, 9] };
   const sum = (a, i0, i1) => { let t = 0, any = false; for (let i = i0; i < i1; i++) if (a[i] != null) { t += a[i]; any = true; } return any ? t : ''; };
   const parSum = (i0, i1) => H.slice(i0, i1).reduce((a, h) => a + h.par, 0);
   const lenSum = (i0, i1) => H.slice(i0, i1).reduce((a, h) => a + (h.length || 0), 0);
   const unit = (String(dist(100)).match(/[a-z]+$/) || ['m'])[0], bare = m => String(dist(m)).replace(/\s*[a-z]+$/, '');
   let run = 0; const toPar = st.map((s, i) => (run += s - H[i].par));
-  const head = c => `<th class="${c === o.now ? 'now' : ''}" scope="col">${c + 1}</th>`;
-  const tail = (txt, cls = '') => (nine ? `<td class="sum ${cls}">${txt[0]}</td>` : '') + `<td class="sum ${cls}">${txt[1]}</td>`;
-  const row = (label, cells, sums, cls = '') => `<tr class="${cls}"><th scope="row">${label}</th>${cells.join('')}${tail(sums, cls)}</tr>`;
+  // f(i0, i1): the value of a sum column over holes i0..i1-1; the Total column covers every hole
+  const weave = (cells, f, cls = '') => { const out = []; cells.forEach((c, i) => { out.push(c); if (ins[i]) out.push(`<td class="sum ${cls}">${f(...spans[ins[i]], ins[i])}</td>`); }); return out.join('') + `<td class="sum ${cls}">${f(0, N, 'Total')}</td>`; };
+  const head = c => `<th class="${c === o.now ? 'now' : ''}" scope="col">${c + first}</th>`;
+  const row = (label, cells, f, cls = '') => `<tr class="${cls}"><th scope="row">${label}</th>${weave(cells, f, cls)}</tr>`;
   const scoreCell = i => { const s = st[i]; if (s == null) return `<td class="${i === o.now ? 'now' : ''}"></td>`; const m = mark(s - H[i].par);
     return `<td class="${i === o.now ? 'now' : ''}${o.pb && o.pb.has(i) ? ' pb' : ''}"><span class="sc-m ${m}" aria-label="${s}, ${MARK_WORD[m]}">${s}</span></td>`; };
+  const tpAt = (i0, i1) => { let d = 0, any = false; for (let i = i0; i < Math.min(i1, st.length); i++) { d += st[i] - H[i].par; any = true; } return any ? toParText(d) : ''; };
   const played = st.length, total = sum(st, 0, N), tp = played ? toPar[played - 1] : null;
   return `<div class="sc" role="table" aria-label="Scorecard${o.title ? ', ' + esc(o.title) : ''}">
     ${o.title ? `<div class="sc-t"><span>${esc(o.title)}</span>${played ? `<b>${toParText(tp)}</b>` : ''}</div>` : ''}
     <div class="sc-w"><table>
-      <thead><tr><th scope="col">Hole</th>${cols.map(head).join('')}${nine ? '<th class="sum" scope="col">Out</th>' : ''}<th class="sum" scope="col">Total</th></tr></thead>
+      <thead><tr><th scope="col">Hole</th>${weave([...H.keys()].map(head), (i0, i1, nm) => nm).replace(/<td class="sum ">(\w+)<\/td>/g, '<th class="sum" scope="col">$1</th>')}</tr></thead>
       <tbody>
-        ${row('', H.map((h, i) => `<td class="nm ${i === o.now ? 'now' : ''}" title="${esc(h.name)}">${esc(h.name)}</td>`), ['', ''], 'names')}
-        ${row(unit === 'yd' ? 'Yards' : 'Metres', H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${h.length ? bare(h.length) : ''}</td>`), [bare(lenSum(0, 9)), bare(lenSum(0, N))], 'len')}
-        ${row('Par', H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${h.par}</td>`), [parSum(0, 9), parSum(0, N)], 'par')}
-        ${row(esc(o.you || 'Score'), H.map((h, i) => scoreCell(i)), [sum(st, 0, 9), total], 'you')}
-        ${(o.extra || []).map(x => row(esc(x.label), H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${x.strokes && x.strokes[i] != null && i < Math.max(played, 0) ? x.strokes[i] : ''}</td>`), [sum((x.strokes || []).slice(0, played), 0, 9), sum((x.strokes || []).slice(0, played), 0, N)], 'gh')).join('')}
-        ${pu.length ? row('Putts', H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${pu[i] != null ? pu[i] : ''}</td>`), [sum(pu, 0, 9), sum(pu, 0, N)], 'putts') : ''}
-        ${row('To par', H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${toPar[i] != null ? toParText(toPar[i]) : ''}</td>`), ['', tp == null ? '' : toParText(tp)], 'tp')}
+        ${row('', H.map((h, i) => `<td class="nm ${i === o.now ? 'now' : ''}" title="${esc(h.name)}">${esc(h.name)}</td>`), () => '', 'names')}
+        ${row(unit === 'yd' ? 'Yards' : 'Metres', H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${h.length ? bare(h.length) : ''}</td>`), (i0, i1) => bare(lenSum(i0, i1)), 'len')}
+        ${row('Par', H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${h.par}</td>`), (i0, i1) => parSum(i0, i1), 'par')}
+        ${row(esc(o.you || 'Score'), H.map((h, i) => scoreCell(i)), (i0, i1) => sum(st, i0, i1), 'you')}
+        ${(o.extra || []).map(x => row(esc(x.label), H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${x.strokes && x.strokes[i] != null && i < Math.max(played, 0) ? x.strokes[i] : ''}</td>`), (i0, i1) => sum((x.strokes || []).slice(0, played), i0, i1), 'gh')).join('')}
+        ${pu.length ? row('Putts', H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${pu[i] != null ? pu[i] : ''}</td>`), (i0, i1) => sum(pu, i0, i1), 'putts') : ''}
+        ${row('To par', H.map((h, i) => `<td class="${i === o.now ? 'now' : ''}">${toPar[i] != null ? toParText(toPar[i]) : ''}</td>`), (i0, i1, nm) => nm === 'Total' ? (tp == null ? '' : toParText(tp)) : tpAt(i0, i1), 'tp')}
       </tbody></table></div>
     <div class="sc-key" aria-hidden="true"><span><i class="sc-m eg">3</i>Eagle</span><span><i class="sc-m bi">3</i>Birdie</span><span><i class="sc-m bo">5</i>Bogey</span><span><i class="sc-m db">6</i>Double</span></div>
   </div>`;
