@@ -976,12 +976,12 @@ export function flightFx(world) { if (world.fx) return world.fx; const S = world
   for (let i = 0; i < NP; i++) { sd[i * 2] = -1; sd[i * 2 + 1] = 1; if (i < NP - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setAttribute('prv', new THREE.BufferAttribute(prv, 3)); tg.setAttribute('nxt', new THREE.BufferAttribute(nxt, 3));
   tg.setAttribute('sd', new THREE.BufferAttribute(sd, 1)); tg.setAttribute('uu', new THREE.BufferAttribute(uu, 1)); tg.setIndex(idx); tg.setDrawRange(0, 0);
-  const TU = { uRes: { value: new THREE.Vector2(390, 844) }, uW: { value: 3.2 }, uA: { value: 1 } };
+  const TU = { uRes: { value: new THREE.Vector2(390, 844) }, uW: { value: 3.2 }, uA: { value: 1 }, uCore: { value: new THREE.Color(1, 1, 1) }, uEdge: { value: new THREE.Color(1, .88, .66) } }; let TW = 1; // uCore, uEdge, TW: the equipped trail (collectibles.js); the default is the white core with the warm edge
   // v4-art2: the ribbon is built on the CPU each frame in world space, turned to face the camera, with a width scaled by distance so it
   // reads ~uW px on screen. The shader only transforms and shades (the old screen-space offset vanished on device, so it is gone).
   const tm = new THREE.ShaderMaterial({ uniforms: TU, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
     vertexShader: `attribute float sd; attribute float uu; varying float vS; varying float vU; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); vS = sd; vU = uu; }`,
-    fragmentShader: `uniform float uA; varying float vS; varying float vU; void main(){ float e = abs(vS); vec3 col = mix(vec3(1.), vec3(1., .88, .66), smoothstep(.25, 1., e));
+    fragmentShader: `uniform float uA; uniform vec3 uCore; uniform vec3 uEdge; varying float vS; varying float vU; void main(){ float e = abs(vS); vec3 col = mix(uCore, uEdge, smoothstep(.25, 1., e));
  float a = (1. - smoothstep(.6, 1., e)) * (.5 + .5 * vU) * uA; gl_FragColor = vec4(col, a); }` });
   let TP = null, TN = 0; const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
   function build(cam) { if (!TP || !cam) return; const n = TN, k = 2 * Math.tan((cam.fov || 50) * Math.PI / 360) / Math.max(1, TU.uRes.value.y);
@@ -1010,7 +1010,8 @@ export function flightFx(world) { if (world.fx) return world.fx; const S = world
       q.t = 0; q.life = o.life * (.7 + Math.random() * .6); q.v = [Math.cos(an) * sp + (o.dx || 0), up, Math.sin(an) * sp + (o.dz || 0)]; q.sz = o.sz * (.6 + Math.random() * .8); q.a = o.a; q.drag = o.drag || 0; q.g = o.g == null ? 9.81 : o.g; q.grow = o.grow || 0; DROP[i] = o.drop ? 1 : 0;
       pp[i * 3] = w.x + (Math.random() - .5) * (o.r || .1); pp[i * 3 + 1] = w.y + .02; pp[i * 3 + 2] = w.z + (Math.random() - .5) * (o.r || .1); col.set(o.c[k % o.c.length]); pc[i * 3] = col.r; pc[i * 3 + 1] = col.g; pc[i * 3 + 2] = col.b; } live = 3; pts.visible = true; }
   const FX = { splashOwned: true,
-    tracer(pts3, w = 3.2) { if (!pts3 || pts3.length < 2) { tracer.visible = false; tg.setDrawRange(0, 0); TP = null; return; } const n = Math.min(NP, pts3.length), off = pts3.length - n;
+    tint(core, edge, w = 1) { TU.uCore.value.set(core).convertLinearToSRGB(); TU.uEdge.value.set(edge).convertLinearToSRGB(); TW = w; }, // the shader writes its colour as is: sRGB values
+    tracer(pts3, w = 3.2) { w *= TW; if (!pts3 || pts3.length < 2) { tracer.visible = false; tg.setDrawRange(0, 0); TP = null; return; } const n = Math.min(NP, pts3.length), off = pts3.length - n;
       if (!TP) TP = []; for (let i = 0; i < n; i++) { const a = pts3[off + i]; (TP[i] || (TP[i] = new THREE.Vector3())).copy(W(a[0], a[1], a[2])); uu[i * 2] = uu[i * 2 + 1] = Math.pow(i / Math.max(1, n - 1), .7); }
       TN = n; tg.attributes.uu.needsUpdate = true; tg.setDrawRange(0, (n - 1) * 6); TU.uW.value = w; TU.uA.value = 1; tracer.visible = true; build(world._fxCam); },
     puff(x, y, surf, e = 1) { const H = world.H; if (!H) return; const z = H.h(x, y), w = W(x, y, z), k = Math.max(.35, Math.min(1.4, e));

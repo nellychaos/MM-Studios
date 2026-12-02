@@ -6,6 +6,7 @@ import { makeScout } from './scout.js';
 import { cardHTML, fieldHTML, matchHTML, ensureStyle as scStyle } from './ui/scorecard.js'; // the printed scorecard and the field at the same point (Nelson 2026-11-13)
 import { Q } from './quality.js'; // the quality tier (phone, laptop, desktop; lite on top): the switches for every effect
 import { makeLie, ballDrop } from './lie3d.js'; // swing-lie: the shader detail and the ball's lie at the ball (LIES.md)
+import * as COS from './collectibles.js'; // the collectibles (Nelson 2026-12-02): hat, club finish, ball cover and trail; looks only, never the sim
 const $ = id => document.getElementById(id), IN = window.GolfInput, SIM = window.GolfSim, HO = window.GolfHoles, RU = window.GolfRules, qs = new URLSearchParams(location.search), DEV = qs.get('dev') === '1';
 const AU = window.GolfAudio || { play() {}, music() {}, duck() {}, sky() {}, settings: () => ({}), set() {} };
 const FAST = qs.has('fast') ? 4 : 1, MPH = 2.23694, PL = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -24,7 +25,7 @@ const MM = window.MMStudios, MMG = window.MMStudiosGames, CLIENT = 'swing-v3o';
 const conn = MM ? MM.connect({ base: '/api/v1' }) : null, mstore = conn ? MM.serverStore({ game: 'swing', conn }) : null;
 const SWG = window.GolfSwing, KEY = qs.get('day') || (MM ? MM.dateKey() : RU.dayKey()), G = { key: KEY, R: null, hi: 0, mode: 'menu', st: null, log: [], res: [], club: '7i', auto: true, aim: 0, live: null, t: 0, busy: true, look: [0, 0], lookHeld: false, ghost: null, wind: [0, 0] };
 G.set = SIM.setOf(qs.get('set') || 'starter'); G.devSet = !!qs.get('set'); // club set: dev flag ?set=tour-blade | gold-forged (sim.js SETS); logged on every stroke
-window.V3 = G; G.conn = conn; G.mstore = mstore; G.client = CLIENT; G.cam = cam; // ui/ui.js uses this connection and store (telemetry, the result card, challenge replies) G.scoutAddress = () => scoutAddress(); G.sweetP = () => sweetP();
+window.V3 = G; G.cos = COS; G.conn = conn; G.mstore = mstore; G.client = CLIENT; G.cam = cam; // ui/ui.js uses this connection and store (telemetry, the result card, challenge replies) G.scoutAddress = () => scoutAddress(); G.sweetP = () => sweetP();
 const scout = makeScout(new THREE.Group()); G.scout = scout; // Scout at address (?scout=0 hides him)
 function scoutAddress() { if (!G.st) return; const h = H(), b = G.st.ball, a = G.aim * Math.PI / 180; if (scout.root.parent !== world.scene) world.scene.add(scout.root);
   scout.set = G.set; scout.lift = 0; scout.place(W(b[0], b[1], h.h(b[0], b[1])), Math.sin(a), -Math.cos(a), G.club === 'P', G.club);
@@ -741,7 +742,7 @@ function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now;
     wEye.copy(W(m[0] + Math.sin(a) * r, m[1] - Math.cos(a) * r, h.length * .45 + 40)); wLook.copy(W(m[0], m[1], 0)); ease = 1; }
   { const f = world.scene.fog; if (f) { f._n = f._n || [f.near, f.far]; const top = G.mode === 'map' || (G.mode === 'overview' && G.t < 1.6 / FAST); f.near = top ? 4000 : f._n[0]; f.far = top ? 9000 : f._n[1]; } }
   flowStep(dt); mzStep(); ghostStep(dt); scoutStep(dt); scout.tick && scout.tick(dt, (G.mode === 'aim' || G.mode === 'putt') && !G.busy); fxStep(dt); camStep(dt); const wv = G.windInfo ? G.windInfo.v : [G.R ? 0 : 2, 1]; tick(world, cam, dt, T, wv);
-  if ((G.mode === 'aim' || G.mode === 'putt') && G.R) hud(); if (AU.ear) { cam.getWorldDirection(_auD); AU.ear(cam.position.x, -cam.position.z, Math.atan2(_auD.x, -_auD.z)); } R3.render(world.scene, cam); document.body.dataset.ready = '1'; requestAnimationFrame(frame); }
+  if ((G.mode === 'aim' || G.mode === 'putt') && G.R) hud(); if (AU.ear) { cam.getWorldDirection(_auD); AU.ear(cam.position.x, -cam.position.z, Math.atan2(_auD.x, -_auD.z)); } COS.sync({ scout, ball, inCup: G.inCup, fx: world.fx, line: trail }); R3.render(world.scene, cam); document.body.dataset.ready = '1'; requestAnimationFrame(frame); }
 // the menu shows the first hole of today behind the title
 G.R = RU.round(KEY, 'daily'); G.hi = 0; buildHole(world, H(), { num: 1 }); world.holeNum = 1; addAll(); G.st = RU.start(H().id); placeBall(...H().tee); mode('menu'); G.R = null; // Tee off on today's round keeps this hole (startHole)
 { const h = HO.hole(RU.round(KEY).holes[0]), mid = [(h.tee[0] + h.cup[0]) / 2, (h.tee[1] + h.cup[1]) / 2]; wLook.copy(W(mid[0], mid[1], 0)); }
