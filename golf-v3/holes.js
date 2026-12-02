@@ -1381,7 +1381,9 @@
   const DROP_ZONES = {
     my5: [{ at: [0, 62], box: [-90, 90, 84, 114] }],   // Mind the Gorge: the gorge and its creek; drop on the tee side of the rim
     my8: [{ at: [8, 106], box: [-90, -15, 110, 175] }], // Ledge End: the tarn below the green; drop on the fairway short right
-    my9: [{ at: [0, 79], box: [-100, 100, 100, 130] }] }; // Alp and Away: the gorge below the crag tee; drop on the tee side of the rim
+    my9: [{ at: [0, 79], box: [-100, 100, 100, 130] }],  // Alp and Away: the gorge below the crag tee; drop on the tee side of the rim
+    lk8: [{ at: [8, 141], box: [-4, 34, 124, 137] }] }; // Double Crossing (swing-qa-drops, 2026-12-02): a tee shot that carries the first lake and rolls back
+    // off the far bank; the automatic search scattered it 18-28 m along the bank (no nearer the hole). Drop on the fairway just over the bank
   for (const s of SPECS) if (DROP_ZONES[s.id] && !s.drops) s.drops = DROP_ZONES[s.id];
   // pool versions: a day plays from the pool that was live that day, so old dailies and challenges replay the same holes
   // versioned hole pools: a day draws from the last entry whose 'from' is on or before it. Pre-launch (Nelson, 2026-10-27): all 27

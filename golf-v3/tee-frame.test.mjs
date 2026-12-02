@@ -15,7 +15,12 @@ for (const [W, H, dev] of [[390, 844, 'phone'], [1280, 800, 'desktop']]) { const
     for (const id of ids) {
       await page.eval(`V3.api.startRound('practice', null, [${JSON.stringify(id)}]); document.getElementById('fam').classList.add('hide')`, 30000); await sleep(1500);
       await page.eval(`document.getElementById('skip') && document.getElementById('skip').click()`); await sleep(1200);
-      for (let k = 0, last = ''; k < 25; k++) { const p = await page.eval('V3.cam.position.toArray().map(v => v.toFixed(2)).join()'); if (p === last) break; last = p; await sleep(250); } // the camera has settled
+      // the camera has settled (swing-qa-drops, 2026-12-02): on a slow headless box one frame can span two 250 ms polls, so the old 'same position
+      // twice' test measured mid-glide. Wait for the address (aim, not busy), then for the camera's position and rotation and Scout's position to
+      // hold for 5 polls in a row (1.5 s), up to 20 s
+      for (let k = 0; k < 80 && !(await page.eval(`V3.mode === 'aim' && !V3.busy`)); k++) await sleep(250);
+      for (let k = 0, last = '', same = 0; k < 66 && same < 5; k++) { const p = await page.eval('[...V3.cam.position.toArray(), ...V3.cam.quaternion.toArray(), ...V3.scout.root.position.toArray()].map(v => v.toFixed(3)).join()');
+        same = p === last ? same + 1 : 0; last = p; await sleep(300); }
       const r = await page.eval(`(() => { const c = V3.cam, s = V3.scout.root, b = V3.ball.position, v = c.position.clone(), out = { pts: [] }; c.updateMatrixWorld();
         const P = (x, y, z, k) => { v.set(x, y, z).project(c); out.pts.push([k, +v.x.toFixed(3), +v.y.toFixed(3), v.z < 1]); };
         const sx = s.position.x, sy = s.position.y, sz = s.position.z; for (const [dx, dz] of [[.45, 0], [-.45, 0], [0, .45], [0, -.45]]) { P(sx + dx, sy, sz + dz, 'feet'); P(sx + dx, sy + 1.25, sz + dz, 'head'); }

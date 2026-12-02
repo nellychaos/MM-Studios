@@ -39,13 +39,17 @@ try {
   await tap([195, 400]); ok(await until(`V3.log.length===1&&!V3.busy`, 8000), 'a tap skips the flight');
   ok(await page.eval(`V3.st.strokes===1`), 'the stroke counts'); ok(await page.eval(`V3.lastRes.miss!=null`), 'the landing is scored against the target: ' + (await page.eval('V3.lastRes.miss')) + ' m');
   // play the rest with the test hook (aim at the target, a sensible power)
-  for (let k = 0; k < 80; k++) { const m = await page.eval('V3.mode'); if (m === 'end') break;
+  // a time budget, not a fixed count of polls (swing-qa-drops, 2026-12-02): on a slow headless box the flights and the card animations take
+  // longer, and 80 polls ran out mid-round. Up to 6 minutes and 1500 polls; the stroke cap below stops a stuck round sooner
+  const P0 = Date.now(); let polls = 0;
+  for (; polls < 1500 && Date.now() - P0 < 360000; polls++) { const m = await page.eval('V3.mode'); if (m === 'end') break;
+    if ((await page.eval('V3.log.length')) > 120) break; // nine holes never take 120 strokes with the aim-at-the-target hook
     if (m === 'card') { await page.eval(`document.getElementById('nx').click()`); await sleep(300); continue; }
     if (m === 'overview') { await page.eval(`document.getElementById('skip').click()`); await sleep(300); continue; }
     if ((m === 'aim' || m === 'putt') && !(await page.eval('V3.busy'))) { await page.eval(`(()=>{const h=V3.api.H(),d=Math.hypot(h.cup[0]-V3.st.ball[0],h.cup[1]-V3.st.ball[1]),c=GolfSim.CLUBS.find(c=>c.id===V3.club),l=GolfSim.SURF[h.surf(...V3.st.ball)].pow||1;
       V3.api.play(0,c.id==='P'?Math.min(1,Math.sqrt(d*1.12/GolfRules.puttMax(d))):Math.min(1,Math.min(d,V3.target)/(c.carry*l)*.97))})()`); await sleep(300); await until('!V3.busy||V3.mode==="card"||V3.mode==="end"', 15000); continue; }
     await sleep(200); }
-  ok(await page.eval(`V3.mode==='end'`), 'the round ends with the round card');
+  ok(await page.eval(`V3.mode==='end'`), `the round ends with the round card (${polls} polls, ${((Date.now() - P0) / 1000).toFixed(0)} s, ${await page.eval('V3.log.length')} strokes, mode ${await page.eval('V3.mode')}, hole ${await page.eval('V3.hi')})`);
   ok(await page.eval(`/from target|Landing precision|◎/.test((document.getElementById('ssres')||document.getElementById('card')).textContent)`), 'the round card shows landing precision');
   ok(await page.eval(`(()=>{const R=GolfRules.recordFrom(V3.R,V3.log);return R.total===V3.rec.total&&V3.log.every(e=>e.c)})()`), 'the logged gestures replay to the same card');
   const share = await page.eval('V3.share'); ok(/Scout Swing · Daily 2026-10-26/.test(share), 'the share text has the scores');

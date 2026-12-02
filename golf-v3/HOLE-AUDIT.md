@@ -471,3 +471,10 @@ No public 1 m DEM query exists for Sydney, so The Lakes stays hand-authored, now
 - **Wetland reeds** (theme `reeds`, `reedC`): The Lakes' water edges get denser, taller and broader reed and rush clumps in sedge green and straw.
 
 Each new prop type is one instanced or merged mesh per hole (about four extra draw calls on an Augusta hole, two on a Lakes hole).
+
+## QA pass on the 36 real-course holes (swing-qa-drops, 2026-12-02)
+
+- **Water drops** (`node tools/swing/drops-survey.mjs` over auf1–9, au1–9, lkf1–9, lk1–9): 1,457 drops tested, **0 not clean, 0 poor** (none fall back to the line or stroke and distance, none over 25 m). Fix: **lk8 Double Crossing** got a drop zone (`DROP_ZONES.lk8`, drop at [8, 141] on the fairway just over the first lake's far bank); a tee shot that carried the lake and rolled back had been scattered 18–28 m along the bank. Longest automatic drops left: lk9 20.6 m, lk5 18.2 m, lk6 18.1 m, lk8 18 m, au7 15.3 m (all clean, under the 25 m line).
+- **Harness timing on a slow headless box**: `playtest.mjs` now plays the round on a time budget (6 min / 1,500 polls, a 120-stroke stop) instead of 80 polls, and reports polls, seconds, strokes, mode and hole if the round does not end. `tee-frame.test.mjs` waits for the address (aim, not busy) and then for the camera position + rotation and Scout's position to hold for 5 polls (1.5 s, up to 20 s) before measuring. Results: playtest 35 passed, 0 failed; tee framing (au3, au4, lk5, auf2, phone + desktop) 10 passed, 0 failed.
+- **Perf**: new `tools/swing/hole-perf.mjs` (draw calls, triangles, heap and scene counts per hole, phone and desktop tiers; budget swing callsMax 80). Its first run timed out at 5 min with no rows while the shared headless Chrome was busy with other jobs, so there are no numbers yet; run it on a quiet box: `node --experimental-websocket tools/swing/hole-perf.mjs --holes au3,au4,lk5,auf2`.
+- Tests: `test.js --quick` 1,750 passed, `--course lakes` 1,777 passed, 0 failed.
