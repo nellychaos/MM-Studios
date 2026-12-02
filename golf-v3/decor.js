@@ -29,13 +29,13 @@ export const THEMES = {
     ground: { rk: .8, grass: ['#62803F', '#4F6C38'], fair: ['#7FB04E', '#8CBA58'], greenT: ['#6CA84C', '#78B256'], sand: ['#DCD6C4', '#D0CAB8'], waste: ['#A9A59C', '#99958C'], rock: ['#8E8C86', '#74726C'] }, mood: 'mountain', sky: 'proc', amb: 'alpine', water: ['#3E8E9C', '#A4DAE0'], fog: '#D6E6F0' },
   // proposals only (not on a course yet; preview with ?theme=desert|clifftop) (picked per hole by spec.theme, or ?theme= for dev): own palette (ground), mood, sky and ambience
   // v10: Augusta National. Lush Georgia parkland, tall pines, azaleas and camellias, bright white sand, pine-straw waste.
-  augusta: { mix: [.72, .18, .1], leaf: ['#2F5A32', '#3E6E38', '#5C7A3A', '#C9A24A'], pine: [.38, .28, .16], flowers: ['#E8A0BF', '#F2EBE8', '#E7A3C4', '#F2C230'], mark: 'hut', marks: { au9: 'clubhouse' }, back: 'hills', shrub: '#8A3A5A',
+  augusta: { mix: [.72, .18, .1], leaf: ['#2F5A32', '#3E6E38', '#5C7A3A', '#C9A24A'], pine: [.38, .28, .16], flowers: ['#E8A0BF', '#F2EBE8', '#E7A3C4', '#F2C230'], mark: 'hut', marks: { au9: 'clubhouse', auf1: 'clubhouse', auf9: 'clubhouse' }, clubAt: { au9: 'green', auf9: 'green' }, boards: ['au3', 'au6', 'au9', 'auf9'], back: 'hills', shrub: '#8A3A5A',   // swing-landmarks-audio: the white clubhouse behind the 1st tee and the 9th and 18th greens, Masters-style leaderboards by four greens
     blooms: ['#E0457B', '#F08CB4', '#F4EEF0', '#C8283C', '#B0408A'], stone: ['#B9AE9A', '#D4CAB6', '#A39784'],   // v10b: azalea magenta, pink and white, camellia red, a purple azalea; Augusta fieldstone for the bridges
-    ground: { rk: .35, grass: ['#2F5A28', '#3A6A30'], fair: ['#4E8A3A', '#5A9644'], greenT: ['#3E7A32', '#4A8A3A'], sand: ['#F4EED8', '#EDE6CC'], waste: ['#C4A06A', '#B8945C'] }, mood: 'park', sky: 'proc', amb: 'park', water: ['#2E5A5A', '#7AABAB'] },
+    ground: { rk: .35, grass: ['#2F5A28', '#3A6A30'], fair: ['#4E8A3A', '#5A9644'], greenT: ['#3E7A32', '#4A8A3A'], sand: ['#F4EED8', '#EDE6CC'], waste: ['#C4A06A', '#B8945C'] }, mood: 'park', sky: 'proc', amb: 'augusta', water: ['#2E5A5A', '#7AABAB'] },
   // v10: The Lakes, Sydney. Sandbelt-meets-wetlands: pale kikuyu, bold bright sand, paperbark and eucalyptus colour, tea-coloured water.
-  lakes: { mix: [.35, .4, .25], leaf: ['#7A8A5E', '#8E9A6C', '#6C7C52', '#A3A276'], pine: [.2, .22, .18], flowers: ['#E8C547', '#FFFFFF', '#C7A05A', '#D8503C'], mark: 'hut', marks: { lk9: 'clubhouse', lk2: 'boathouse' }, back: 'hills', shrub: '#5C6B2E', rocks: 8,
+  lakes: { mix: [.35, .4, .25], leaf: ['#7A8A5E', '#8E9A6C', '#6C7C52', '#A3A276'], pine: [.2, .22, .18], flowers: ['#E8C547', '#FFFFFF', '#C7A05A', '#D8503C'], mark: 'hut', marks: { lk9: 'modernclub', lkf1: 'modernclub', lk2: 'boathouse' }, clubAt: { lk9: 'green' }, skyline: 1, back: 'hills', shrub: '#5C6B2E', rocks: 8,   // swing-landmarks-audio: a modern timber and glass clubhouse (1st tee, 18th green) and a far Sydney skyline
     reeds: 1, reedC: ['#6E8A40', '#9C9A58', '#B4A866'], blooms: ['#D8503C', '#E8C547'], stone: ['#C9B48E', '#DCCAA4', '#B09A74'],   // v10b: dense wetland reeds and rushes, bottlebrush red and wattle gold, Sydney sandstone
-    ground: { rk: .5, grass: ['#8A9A4A', '#7A8A42'], fair: ['#9AB05A', '#A6BA66'], greenT: ['#7AA64C', '#86B056'], sand: ['#F0E2B4', '#E6D6A4'], waste: ['#E2D09A', '#D4C28C'] }, mood: 'links', sky: 'proc', amb: 'links', water: ['#2A5A58', '#7AB0A8'] },
+    ground: { rk: .5, grass: ['#8A9A4A', '#7A8A42'], fair: ['#9AB05A', '#A6BA66'], greenT: ['#7AA64C', '#86B056'], sand: ['#F0E2B4', '#E6D6A4'], waste: ['#E2D09A', '#D4C28C'] }, mood: 'links', sky: 'proc', amb: 'lakes', water: ['#2A5A58', '#7AB0A8'] },
   desert:    { mix: [.1, .5, .4], leaf: ['#7E8F55', '#93A266', '#6B7A45', '#A9A878'], pine: [.2, .22, .3], flowers: ['#E8A23A', '#D9534F', '#F2D16B'], mark: 'adobe', back: 'mesas', shrub: '#8A8A5A', rocks: 110, cacti: 1,
     ground: { grass: ['#C9A878', '#B8956A'], fair: ['#7FA34E', '#8CAE58'], greenT: ['#6E9E48', '#79A852'], sand: ['#E6C49A', '#DDB88C'], waste: ['#D2AD80', '#C29C70'] }, mood: 'desert', sky: 'proc', amb: 'desert', water: ['#2E7C8C', '#A8D8E0'] },
   clifftop:  { mix: [.6, .3, .1], leaf: ['#3E5A3A', '#4C6A3E', '#5E7444'], pine: [.33, .26, .2], flowers: ['#F2C230', '#FFFFFF', '#E7A3C4'], mark: 'lighthouse', back: 'cliffs', shrub: '#55663A', gorse: 1, rocks: 50,
@@ -68,14 +68,40 @@ function cartModel(paint, roofC) { const p = [], prof = new THREE.Shape(); prof.
   return p; }
 const CARTC = { saltmarsh: ['#F2EBE8', '#1F3B5A'], heath: ['#2F5A3A', '#E8E2D2'], _: ['#E8E0C8', '#2F5A3A'] };
 // v4-art3: a clubhouse with porch, chimneys, dormers and a flag, dressed per course (white weatherboard links, stone heath, cream parkland)
-function clubhouse(TK) { const S = TK === 'saltmarsh' ? ['#F4F1EA', '#4A5560', '#2B3A44', '#C9C2B4'] : TK === 'heath' ? ['#B8AE9C', '#3E4A3A', '#2B3A44', '#9C9280'] : ['#EFE6D6', '#8C3B2E', '#2B3A44', '#C9BBA4'];
+// swing-landmarks-audio: Augusta's is the white Southern colonial house (white walls, dark green shutters and awning, a slate roof, the
+// cupola on the ridge, a rail round the upper veranda) with a Masters-yellow flag
+function clubhouse(TK) { const AU = TK === 'augusta', S = TK === 'saltmarsh' ? ['#F4F1EA', '#4A5560', '#2B3A44', '#C9C2B4'] : TK === 'heath' ? ['#B8AE9C', '#3E4A3A', '#2B3A44', '#9C9280'] : AU ? ['#F8F6F0', '#59615C', '#1F4A30', '#ECE8DE'] : ['#EFE6D6', '#8C3B2E', '#2B3A44', '#C9BBA4'], AC = AU ? '#14543A' : '#FF5408', FG = AU ? '#F7D417' : '#FF5408';
   const p = [box(0, .25, 0, 27, .5, 13, '#8A8378'), box(0, 2.75, 0, 26, 4.5, 12, S[0]), gable(0, 5, 0, 27, 4, 13, S[1]), box(-10.5, 2.5, 0, 6, 4, 11, S[0]), gable(-10.5, 4.5, 0, 6.6, 2.4, 11.6, S[1]),
     box(0, .55, 8.4, 24, .25, 4.2, '#7A5A3C'), box(0, 3.55, 8.6, 24.6, .18, 4.6, S[1]), ...windows(0, 2.8, 6.02, 22, 9, S[2]), box(0, 1.9, 6.05, 2.2, 2.8, .1, '#5A3E2A'),
     box(-9, 8, -2, 1.6, 3.2, 1.6, S[3]), box(9, 7.6, -2, 1.6, 2.6, 1.6, S[3]), box(-9, 9.7, -2, 1.9, .25, 1.9, '#6E6A62'), box(9, 9.0, -2, 1.9, .25, 1.9, '#6E6A62')];
   for (const x of [-11, -6, -1, 4, 9, 11.5]) p.push(cyl(.14, .14, 3, 6, '#F2EBE8', mt(x, 2.1, 10.3)));
   for (const x of [-5, 5]) { p.push(box(x, 6.2, 4.3, 2.4, 1.6, 2, S[0]), roof(x, 7, 4.3, 2.8, 1.1, 2.4, S[1]), box(x, 6.3, 5.32, 1.2, .9, .06, S[2])); }
   for (let i = 0; i < 3; i++) p.push(box(0, .35 - i * .1, 10.9 + i * .35, 3.5, .2, .35, '#9A9284'));
-  p.push(cyl(.06, .08, 9, 6, '#E8E8E8', mt(16, 4.5, 8)), box(16.7, 8.4, 8, 1.4, .9, .04, '#FF5408'), box(0, 7, 6.42, 6, .1, 1.4, '#FF5408'), ...[-11, -4, 4, 11].map(x => box(x, .9, 11.5, 1.2, 1.4, 1.2, '#F2EBE8')));
+  p.push(cyl(.06, .08, 9, 6, '#E8E8E8', mt(16, 4.5, 8)), box(16.7, 8.4, 8, 1.4, .9, .04, FG), box(0, 7, 6.42, 6, .1, 1.4, AC), ...[-11, -4, 4, 11].map(x => box(x, .9, 11.5, 1.2, 1.4, 1.2, '#F2EBE8')));
+  if (AU) { p.push(box(0, 9.9, 0, 3.2, 2.2, 3.2, S[0]), roof(0, 11, 0, 3.8, 1.7, 3.8, S[1]), cyl(.05, .05, 1.2, 4, '#E8E8E8', mt(0, 13.2, 0)), ...[-1, 1].map(sx => box(sx * .9, 9.9, 1.62, .55, 1.1, .05, S[2])),
+      box(0, 4.35, 10.75, 24.6, .1, .1, '#F8F6F0'), ...[-12, -8, -4, 0, 4, 8, 12].map(x => box(x, 4.0, 10.75, .1, .8, .1, '#F8F6F0')),
+      ...[-10, -7.5, -5, -2.5, 2.5, 5, 7.5, 10].map(x => box(x, 2.8, 6.06, .28, 1.05, .05, S[2]))); }   // the cupola with its windows, the veranda rail, green shutters
+  return p; }
+// swing-landmarks-audio: The Lakes' clubhouse, modern Australian: a sandstone plinth, a glazed ground floor with slim dark mullions, a
+// spotted-gum timber upper floor with vertical battens and a ribbon window under a thin zinc skillion roof, a deck with a glass balustrade
+// and a stair tower, a navy and gold club flag. ~70 boxes in the one landmark mesh (one draw call)
+function modernclub() { const SS = '#CDB78F', GL = '#8FB2C2', GD = '#4E6E7E', TB = '#9A6B43', TD = '#76502F', RF = '#DAD8D2', DK = '#33393E', p = [];
+  p.push(box(0, .5, 0, 32, 1, 14, SS), box(0, 2.6, 0, 30, 3.2, 12, GL), box(0, 4.35, .3, 31, .3, 13, RF), box(-3, 6.3, -.5, 22, 3.6, 10, TB), box(-3, 6.55, 4.54, 17, 1.5, .06, GD), box(12, 5.4, -1.5, 5.5, 8.8, 7, SS));
+  for (let x = -14.5; x <= 14.6; x += 2.5) p.push(box(x, 2.6, 6.03, .14, 3.2, .1, DK));
+  for (let x = -13.6; x <= 7.7; x += .9) if (Math.abs(x + 3) > 8.6) p.push(box(x, 6.3, 4.53, .12, 3.6, .08, TD)); else p.push(box(x, 5.35, 4.53, .12, .5, .08, TD), box(x, 7.75, 4.53, .12, .7, .08, TD));
+  const rf = new THREE.BoxGeometry(24.5, .3, 12.5); rf.rotateX(.07); p.push(part(rf, RF, mt(-3, 8.35, -.5)));
+  p.push(box(0, 1.1, 8.6, 30, .2, 5.2, TD), box(0, 1.7, 11.15, 30, 1, .05, '#BCD6DE'), box(0, 2.22, 11.15, 30.1, .06, .08, DK));
+  for (const x of [-14.8, -7.4, 0, 7.4, 14.8]) p.push(box(x, 1.65, 11.15, .1, 1.1, .1, DK));
+  p.push(cyl(.06, .08, 10, 6, '#ECECEC', mt(17.5, 5, 9)), box(18.3, 9.4, 9, 1.5, .95, .04, '#16295C'), box(18.3, 9.4, 9.03, 1.5, .18, .02, '#D4AF37'));
+  return p; }
+// swing-landmarks-audio: a Masters-style hand-operated leaderboard (green frame and posts, a white header with the green lettering, white
+// name and score panels in rows, red numbers under par), about 9.5 m wide; one merged mesh, no collider, set out of bounds by the green
+function leaderboard() { const G1 = '#0E5A34', W = '#F6F6F1', K = '#1C2A22', RD = '#C8102E', p = [];
+  for (const sx of [-4.3, 4.3]) p.push(box(sx, 1.6, 0, .35, 3.2, .35, G1));
+  p.push(box(0, 4.75, 0, 9.4, 3.9, .35, G1), box(0, 6.82, .1, 9.9, .25, .95, G1), box(0, 6.25, .19, 8.8, .5, .04, W));
+  for (let i = 0; i < 7; i++) p.push(box(-1.6 + i * .53, 6.25, .22, .34, .34, .02, G1));   // L E A D E R S
+  for (let r = 0; r < 6; r++) { const y = 5.65 - r * .52, nw = [1.9, 1.5, 2.3, 1.7, 2.1, 1.4][r]; p.push(box(-2.1, y, .19, 4.4, .4, .04, W), box(-4.1 + nw / 2, y, .22, nw, .2, .02, K));
+    for (let c = 0; c < 6; c++) { const x = .75 + c * .62; p.push(box(x, y, .19, .5, .4, .04, W)); if (c >= 3) p.push(box(x, y, .22, .2, .26, .02, r < 4 ? RD : K)); } }
   return p; }
 // swing-props: course furniture in a local frame (x across, y up, z along; turned ry about the vertical), merged into the decor mesh
 const loc = (x, zz, y, ry = 0) => { const R = new THREE.Matrix4().makeRotationY(ry).setPosition(x, zz, -y), e = new THREE.Euler(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
@@ -95,7 +121,7 @@ const signP = (L, wet) => [L(BX(.1, 1.5, .1), '#4A3A2A', -.62, .75, 0), L(BX(.1,
   L(BX(.22, .6, .01), '#7FA650', -.05, 1.27, .06, 0, .3), L(new THREE.CylinderGeometry(.11, .11, .01, 10), '#5E9A48', .08, 1.56, .062, Math.PI / 2), L(BX(1.5, .06, .1), '#2A4A38', 0, 1.8, 0)].concat(wet ? [L(new THREE.CylinderGeometry(.09, .09, .01, 10), '#3E7A9A', -.32, 1.24, .062, Math.PI / 2)] : []);
 // landmarks, in local metres; y up
 const MARKS = {
-  clubhouse: TK => clubhouse(TK),
+  clubhouse: TK => clubhouse(TK), modernclub: () => modernclub(),
   clubhouseOld: () => [box(0, 2.5, 0, 26, 5, 12, '#EFE6D6'), gable(0, 5, 0, 27, 4, 13, '#8C3B2E'), box(0, 1, 7.5, 26, .3, 3, '#7A5A3C'), ...windows(0, 2.6, 6.02, 22, 9, '#2B3A44'),
     box(-9, 7.5, 0, 2, 3, 2, '#C9BBA4'), box(0, 7, 6.4, 6, .1, 1.4, '#FF5408'), ...[-11, -4, 4, 11].map(x => box(x, .7, 9.5, 1.2, 1.4, 1.2, '#F2EBE8'))],
   barn: () => [box(0, 3, 0, 14, 6, 10, '#9A3B2C'), gable(0, 6, 0, 14.6, 4.5, 10.4, '#4A4A4A'), box(0, 2, 5.05, 4, 4, .1, '#F2EBE8'), box(12, 4, 0, 4, 8, 4, '#B8B0A0'), roof(12, 8, 0, 4.4, 2, 4.4, '#5A6A70')],
@@ -328,9 +354,12 @@ export function* dressSteps(world, H, G, desat) {
   yield;
   // ---------- landmark and backdrop ----------
   const MK = (T.marks && (T.marks[H.id] || T.marks[H.baseId])) || T.mark; // v8: a pinned hole ('sm6v2@B', the Daily) keeps its landmark
-  { const mk = MARKS[MK](themeKey(H)), g = merge(mk), m = new THREE.Mesh(g, vc), side = (H.spec.seed % 2) ? 1 : -1;
-    let lx = MK === 'clubhouse' ? H.tee[0] + side * 30 : MK === 'boathouse' && D.waterPts ? D.boat[0] : (side > 0 ? X1 + 30 : X0 - 30);
-    let ly = MK === 'clubhouse' ? H.tee[1] - 40 : MK === 'boathouse' && D.waterPts ? D.boat[1] : (Y0 + Y1) * .6;
+  { const mk = MARKS[MK](themeKey(H)), g = merge(mk), m = new THREE.Mesh(g, vc), side = (H.spec.seed % 2) ? 1 : -1, CLB = MK === 'clubhouse' || MK === 'modernclub';
+    // swing-landmarks-audio: T.clubAt[id] 'green' sets the clubhouse behind the green (past the bounds on the tee-to-cup line, a little to one side, facing the tee)
+    const cdx = H.cup[0] - H.tee[0], cdy = H.cup[1] - H.tee[1], cl0 = Math.hypot(cdx, cdy) || 1, ux = cdx / cl0, uy = cdy / cl0, atG = CLB && T.clubAt && (T.clubAt[H.id] || T.clubAt[H.baseId]) === 'green';
+    let lx = CLB ? H.tee[0] + side * 30 : MK === 'boathouse' && D.waterPts ? D.boat[0] : (side > 0 ? X1 + 30 : X0 - 30);
+    let ly = CLB ? H.tee[1] - 40 : MK === 'boathouse' && D.waterPts ? D.boat[1] : (Y0 + Y1) * .6;
+    if (atG) { let d = 60; for (; d < 260; d += 5) { const x = H.cup[0] + ux * d, y = H.cup[1] + uy * d; if (x < X0 || x > X1 || y < Y0 || y > Y1) break; } d += 30; lx = H.cup[0] + ux * d + uy * side * 14; ly = H.cup[1] + uy * d - ux * side * 14; }
     { // v4-art3: keep big landmarks out of every sightline to the green (tee, fairway line and approach cameras look along it): a corridor
       // round the play line (tee -> fairway centre -> cup) widened near the green; a boathouse slides round its pond, others step sideways.
       g.computeBoundingSphere(); const R = Math.min(14, g.boundingSphere.radius), F = H.spec.fair && H.spec.fair[0], line = [H.tee].concat(F ? F.pts : [], [H.cup]);
@@ -341,7 +370,18 @@ export function* dressSteps(world, H, G, desat) {
         if (MK === 'boathouse' && D.waterPts) for (const p of D.waterPts) { let cx = 0, cy = 0; for (const q of D.waterPts) { cx += q[0]; cy += q[1]; } cx /= D.waterPts.length; cy /= D.waterPts.length; const l = Math.hypot(p[0] - cx, p[1] - cy) || 1, x = p[0] + (p[0] - cx) / l * 7, y = p[1] + (p[1] - cy) / l * 7, c = clr(x, y); if (c > bs) { bs = c; best = [x, y]; } }
         if (!best || bs < 0) for (let d = 2; d < 120; d += 2) for (const sg of [1, -1]) { const ang = Math.atan2(H.cup[0] - H.tee[0], H.cup[1] - H.tee[1]) + sg * Math.PI / 2, x = lx + Math.sin(ang) * d, y = ly + Math.cos(ang) * d, c = clr(x, y); if (c > bs) { bs = c; best = [x, y]; } if (c >= 0) { d = 1e9; break; } }
         if (best) { lx = best[0]; ly = best[1]; } if (typeof window !== 'undefined') (window.__markMoves = window.__markMoves || []).push([H.id, MK, Math.round(bs)]); } }
-    m.position.set(lx, zx(lx, ly) - .3, -ly); m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; if (MK === 'clubhouse') m.rotation.y = Math.PI; G.add(m); D.mark = [lx, ly]; D.markKind = MK; if (T.mark === 'windmill') D.anim.push(t => {}); }
+    m.position.set(lx, zx(lx, ly) - .3, -ly); m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; if (CLB) m.rotation.y = atG ? Math.atan2(H.tee[0] - lx, ly - H.tee[1]) : Math.PI; G.add(m); D.mark = [lx, ly]; D.markKind = MK; if (T.mark === 'windmill') D.anim.push(t => {});
+    // swing-landmarks-audio: a Masters-style leaderboard by a signature green (T.boards): the nearest clear out-of-bounds spot to one side of the
+    // cup (a little behind it, kept off the landmark), turned to face the approach. Presentation only (in world.decor.props, so surface.test.mjs checks it)
+    if (T.boards && (T.boards.includes(H.id) || T.boards.includes(H.baseId))) { let at = null;
+      // the spot: rough, fescue or just past the stakes (not into the backdrop trees 20 m out), 6 m clear of water, every in-bounds tree, the landmark and the play
+      const lbOk = (x, y) => { if (x < X0 - 12 || x > X1 + 12 || y < Y0 - 12 || y > Y1 + 12 || Math.hypot(x - lx, y - ly) < 34) return false;
+        for (const [dx, dy] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) { if (!['rough', 'fescue', 'ob'].includes(H.surf(x + dx, y + dy)) || wet(x + dx, y + dy)) return false; }
+        for (const t of H.trees) if (Math.hypot(t[0] - x, t[1] - y) < t[2] + 7) return false; return true; };
+      find: for (let d = 30; d < 120; d += 3) for (const sg of [side, -side]) for (const bk of [10, 2, 18]) { const x = H.cup[0] + uy * sg * d + ux * bk, y = H.cup[1] - ux * sg * d + uy * bk;
+        if (lbOk(x, y)) { at = [x, y]; break find; } }
+      if (at) { const lb = new THREE.Mesh(merge(leaderboard()), vc), fx = H.cup[0] - ux * 45, fy = H.cup[1] - uy * 45; lb.position.set(at[0], zx(at[0], at[1]) - .15, -at[1]); lb.rotation.y = Math.atan2(fx - at[0], at[1] - fy);
+        G.add(lb); D.props.push([at[0], at[1], 'leaderboard']); D.leaderboard = [Math.round(at[0]), Math.round(at[1])]; } } }
   // v6 Arvenwald: the cowbell marker post on a blind crest (spec.post: a red and white pole with a bell on top, the line to take), cows
   // with bells grazing the high pasture just outside the bounds, and white water where a creek falls steeply (all visual only, one mesh)
   yield;
@@ -397,6 +437,14 @@ export function* dressSteps(world, H, G, desat) {
       const g = new THREE.RingGeometry(1, 5500, 64, 12, Math.PI / 2 - ang - 1.3, 2.6); { const q = g.attributes.position, cl = new Float32Array(q.count * 3), A = C('#2C6A93'), B = C('#A9CCDD'), t = new THREE.Color(); for (let k = 0; k < q.count; k++) { t.copy(A).lerp(B, Math.pow(Math.hypot(q.getX(k), q.getY(k)) / 5500, .6)); cl[k * 3] = t.r; cl[k * 3 + 1] = t.g; cl[k * 3 + 2] = t.b; } g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); } g.rotateX(-Math.PI / 2); g.translate(cx + Math.sin(ang) * D0, zc - 34, -(cy + Math.cos(ang) * D0)); const sea = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); G.add(sea);
       for (let i = -9; i <= 9; i++) { const a = ang + i * .085, R = D0 + 10 + Math.abs(i) * 4 + Math.sin(i * 1.7) * 6, x = cx + Math.sin(a) * R, y = cy + Math.cos(a) * R, w = 26 + rnd() * 16, top = zc - .6;
         parts.push(box(x, top - 17, -y, w, 34, 14, i % 2 ? '#8A8274' : '#9A9182', a), box(x, top + .1, -y, w + .6, .8, 14.5, '#6F8A4E', a), box(x + Math.sin(a) * 9, zc - 33.6, -(y + Math.cos(a) * 9), w + 4, .6, 4, '#E8EEF0', a)); } }
+    // swing-landmarks-audio: The Lakes' far Sydney skyline, low on the horizon off the left of the green (just inside the far hills, tinted into the
+    // haze so it frames rather than competes): a cluster of towers rising to the middle, the Sydney Tower's shaft and turret. Hash-seeded, so it
+    // never shifts the theme's own random sequence; merged into the backdrop mesh (no extra draw call)
+    if (T.skyline) { const sky = C(world.preset.sky[0]), tint = c => C(c).lerp(sky, .5).getStyle(), hs = k => { const v = Math.sin(k * 127.1 + (H.spec.seed || 1) * 3.7) * 43758.5453; return v - Math.floor(v); };
+      const half = Math.max(X1 - X0, Y1 - Y0) / 2, Rk = half + 600, a0 = Math.atan2(H.cup[0] - cx, H.cup[1] - cy) - .75, bz = (H.hExact ? H.hExact(cx, cy) : 0) - 8;
+      for (let i = 0; i < 24; i++) { const f = (i - 11.5) / 11.5, a = a0 + f * .13 + (hs(i) - .5) * .01, R = Rk + hs(i + 40) * 90, x = cx + Math.sin(a) * R, y = cy + Math.cos(a) * R, w = 14 + hs(i + 80) * 20, h = 18 + (1 - f * f) * (22 + hs(i + 120) * 42);
+        parts.push(box(x, bz + h / 2, -y, w, h, w * .8, tint(['#9AA6AE', '#B4BCC0', '#8A96A0', '#C4C8C6'][i % 4]), a)); }
+      { const x = cx + Math.sin(a0 + .02) * (Rk + 40), y = cy + Math.cos(a0 + .02) * (Rk + 40); parts.push(cyl(2.2, 2.6, 92, 8, tint('#A8B0B4'), mt(x, bz + 46, -y)), cyl(7, 6, 9, 10, tint('#C9A74A'), mt(x, bz + 88, -y)), cyl(.5, .5, 22, 4, tint('#A8B0B4'), mt(x, bz + 103, -y))); } }
     if (T.back === 'town') for (let i = 0; i < 40; i++) { const a = 2.4 + rnd() * 1.4, R = 700 + rnd() * 200, x = cx + Math.sin(a) * R, y = cy + Math.cos(a) * R, w = 12 + rnd() * 18, h = 8 + rnd() * 26;
       parts.push(box(x, h / 2 - 2, -y, w, h, w, pick(['#C9BBA4', '#B8AE98', '#D8CDBA', '#9C968A']), a)); if (rnd() < .5) parts.push(roof(x, h - 2, -y, w * 1.1, w * .5, w * 1.1, '#8C3B2E')); if (i === 7) parts.push(part(new THREE.CylinderGeometry(2, 3, 60, 8), '#C9BBA4', mt(x, 30, -y)), part(new THREE.ConeGeometry(3.4, 14, 8), '#5A6A70', mt(x, 67, -y))); }
     if (parts.length) { const m = new THREE.Mesh(merge(parts), lam({ vertexColors: true, fog: false, emissive: '#1A2430' })); G.add(m); } }

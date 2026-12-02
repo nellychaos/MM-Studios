@@ -599,17 +599,21 @@ float vn3(vec3 p){ return vnl(vec2(p.x + p.y * .71, p.z - p.y * .63)); }   // a 
   // v3m flag: a toy pin. Striped pole at the collider's size (r .0127 m, 2.13 m) with a ball cap; a cloth flag in the brand
   // orange with the hole number, waved in a vertex shader by the wind (droops in calm, streams and ripples faster in a breeze,
   // and points downwind), so it doubles as the wind cue. Casts a real shadow; game.js keeps a screen-space minimum size.
-  const fl = new THREE.Group(), stc = document.createElement('canvas'); stc.width = 8; stc.height = 64; { const x = stc.getContext('2d'); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#FFFFFF' : '#E8452A'; x.fillRect(0, i * 8, 8, 8); } }
+  // swing-landmarks-audio: the real courses fly their own flags: Augusta National the Masters yellow (a plain yellow cloth, the number in
+  // Masters green, a white and yellow stick), The Lakes a navy club flag with gold bands and a white disc (white and navy stick); the rest keep the brand orange
+  const FLC = { augusta: { st: '#F2CF1D', cl: '#FFE01A', bd: '#EDC80E', disc: null, tx: '#0E5A34', em: '#4A3E00', glow: [.3, .25, 0, .25, .22, 0] }, lakes: { st: '#1B2F66', cl: '#1A2F66', bd: '#D4AF37', disc: '#FFFFFF', tx: '#1A2F66', em: '#0A1430', glow: [.04, .06, .14, .06, .09, .22] },
+    _: { st: '#E8452A', cl: '#FF5408', bd: '#E04000', disc: '#FFF6E8', tx: '#FF5408', em: '#3A1200', glow: [.23, .07, 0, .25, .1, .03] } }, FCK = String(H.spec.course || '').replace(/_front$/, ''), FL = FLC[FCK] || FLC._; world.flagStyle = FLC[FCK] ? FCK : 'brand'; world.flagGlow = FL.glow;   // game.js lifts the cloth's glow with distance in the flag's own colour
+  const fl = new THREE.Group(), stc = document.createElement('canvas'); stc.width = 8; stc.height = 64; { const x = stc.getContext('2d'); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#FFFFFF' : FL.st; x.fillRect(0, i * 8, 8, 8); } }
   const stT = new THREE.CanvasTexture(stc); stT.colorSpace = THREE.SRGBColorSpace;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.0127, .0127, 2.13, 10), new THREE.MeshLambertMaterial({ map: stT, transparent: true, fog: false, emissive: '#222222' })); pole.position.y = 1.065; pole.castShadow = true; world.pole = pole;
   const cap = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), new THREE.MeshLambertMaterial({ color: '#FFD23A', emissive: '#4A3A00', fog: false })); cap.position.y = 1.075; pole.add(cap);
   const hn = (() => { const L = (typeof window !== 'undefined' && window.GolfHoles && window.GolfHoles.SPECS) || []; if (opts.label) return String(opts.label); if (opts.num) return String(opts.num); const G3 = window.V3; if (G3 && G3.R && G3.R.holes && G3.hi != null) { const r = G3.R.holes[G3.hi]; if (r === H.id || (r && r.id === H.id)) return String(G3.hi + 1); } const c = H.spec.course || 'scout', M = L.filter(q => (q.course || 'scout') === c && (!q.retired || q.id === H.id)) /* v9c: a retired hole (my2v2) does not shift the numbers */, i = M.findIndex(q => q.id === H.id); return i >= 0 ? String(i + 1) : 'MM'; })();   // v3o: number within the round (27 holes in the list now)
-  const fc = document.createElement('canvas'); fc.width = 256; fc.height = 160; { const x = fc.getContext('2d'); x.fillStyle = '#FF5408'; x.fillRect(0, 0, 256, 160); x.fillStyle = '#E04000'; x.fillRect(0, 0, 256, 10); x.fillRect(0, 150, 256, 10); x.fillRect(246, 0, 10, 160);
-    x.fillStyle = '#FFF6E8'; x.beginPath(); x.arc(118, 80, 52, 0, 6.283); x.fill(); x.fillStyle = '#FF5408'; x.font = `900 ${hn.length > 1 ? 56 : 78}px Barlow, 'Barlow Condensed', system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(hn, 118, 84);
+  const fc = document.createElement('canvas'); fc.width = 256; fc.height = 160; { const x = fc.getContext('2d'); x.fillStyle = FL.cl; x.fillRect(0, 0, 256, 160); x.fillStyle = FL.bd; x.fillRect(0, 0, 256, 10); x.fillRect(0, 150, 256, 10); x.fillRect(246, 0, 10, 160);
+    if (FL.disc) { x.fillStyle = FL.disc; x.beginPath(); x.arc(118, 80, 52, 0, 6.283); x.fill(); } x.fillStyle = FL.tx; x.font = `900 ${hn.length > 1 ? 56 : 78}px Barlow, 'Barlow Condensed', system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(hn, 118, 84);
     x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 0, 14, 160); }
   const fT = new THREE.CanvasTexture(fc); fT.colorSpace = THREE.SRGBColorSpace; fT.anisotropy = 4;
   const fg = new THREE.PlaneGeometry(.75, .48, 14, 4); fg.translate(.375, 0, 0);
-  const FU = { uFT: { value: 0 }, uFW: { value: .3 }, uFO: { value: 0 } }, fmat = new THREE.MeshLambertMaterial({ map: fT, side: THREE.DoubleSide, fog: false, emissive: '#3A1200' });
+  const FU = { uFT: { value: 0 }, uFW: { value: .3 }, uFO: { value: 0 } }, fmat = new THREE.MeshLambertMaterial({ map: fT, side: THREE.DoubleSide, fog: false, emissive: FL.em });
   const wave = `float fx = position.x / .75; float w = clamp(uFW, 0., 1.); float lay = 1. - clamp(uFO, 0., 1.); fx *= lay;
   transformed.y -= (1. - w) * fx * .26 + (1. - w) * fx * fx * .1;                      // droops in calm air
   transformed.x -= (1. - w) * fx * .12;
