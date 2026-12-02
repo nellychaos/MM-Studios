@@ -12,6 +12,7 @@
 | Core conformance | `node core/conformance.js` | 104/0 |
 | Smoke rounds | `node --experimental-websocket golf-v3/qa-smoke.mjs` | Daily desktop+phone (QUICK=1); add Weekend without QUICK |
 | Live / local session | `BASE=…` or `LOCAL=1 node --experimental-websocket golf-v3/qa-live.mjs` | Daily + Free play + Practice |
+| Share card + tee preview | `node --experimental-websocket golf-v3/sharecard-check.mjs [outdir]` | 11/0: the 3/9/18-hole PNG cards (2400 x 1260), the tee mini-map, the elevation badge, the result-card thumbnail, no page errors |
 
 ## What to click (family UI)
 

@@ -2,6 +2,7 @@
 // onboarding, HUD extras and the end-of-round screen. Presentation only; the sim, rules and the harness submit stay in game.js.
 import * as SC from './scorecard.js'; // the printed scorecard (game.js's card between holes uses it too)
 import { pickGhost } from './ghost.js'; // play a ghost in the Daily: the picker and the match chip (ui/ghost.js)
+import * as SCARD from './sharecard.js'; import * as HP from './hole-preview.js'; // the PNG share card and the tee mini-map with the elevation badge (sprint track 2)
 const $ = id => document.getElementById(id), G = window.V3, A = G.api, SIM = window.GolfSim, AU = window.GolfAudio || { settings: () => ({}), set() {}, music() {} };
 const ls = localStorage, el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 // the assist levels (rules.js LEVELS): the name, then what each does, then the help in the shot (Beginner and Amateur)
@@ -254,26 +255,19 @@ const tut = (() => { const box = $('tut'); let step = -1, base = 0, md = '';
 // ---------- end of round (the core result layout): kicker and close, the verdict, the golf scorecard panel, one orange Share, two quiet ----------
 const fmt = d => d === 0 ? 'E' : d > 0 ? '+' + d : String(d);
 // the share card in the family look (core shareImage: Easter Brown ground, cream type, one orange note: the strip, the line and Scout)
-async function scoreImage(o) { const c = document.createElement('canvas'), W = 1080, H = 1350; c.width = W; c.height = H; const x = c.getContext('2d');
-  try { await document.fonts.load('400 120px "MMS Display"'); await document.fonts.load('800 40px "MMS Inter"'); } catch (e) {}
-  x.fillStyle = '#0A0805'; x.fillRect(0, 0, W, H); x.fillStyle = '#FF5408'; x.fillRect(0, 0, W, 14);
-  const scout = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '../core/brand/scout-silhouette.svg'; });
-  if (scout) x.drawImage(scout, 84, 96, 120, 120 * (scout.height / scout.width || 1));
-  x.fillStyle = '#F2EBE8'; x.font = '400 92px "MMS Display", Georgia, serif'; x.fillText('Scout Swing', 230, 186);
-  x.fillStyle = '#C2BAB8'; x.font = '800 34px "MMS Inter", sans-serif'; x.fillText(o.title.toUpperCase(), 90, 330);
-  x.fillStyle = '#F2EBE8'; x.font = '400 300px "MMS Display", Georgia, serif'; x.fillText(fmt(o.rec.toPar), 80, 610);
-  x.fillStyle = '#C2BAB8'; x.font = '600 44px "MMS Inter", sans-serif'; x.fillText(`${o.rec.total} stroke${o.rec.total === 1 ? '' : 's'}${DOT}par ${o.par}`, 90, 690);
-  const n = o.holes.length, cw = Math.min(100, 900 / n);
-  o.holes.forEach((h, k) => { const s = o.rec.strokes[k], d = s - h.par, cx = 90 + cw * k + cw / 2; x.fillStyle = d < 0 ? '#FF5408' : '#2E2421'; x.beginPath(); x.arc(cx, 860, cw * .4, 0, 7); x.fill();
-    x.fillStyle = d < 0 ? '#0A0805' : '#F2EBE8'; x.textAlign = 'center'; x.font = `800 ${cw * .38}px "MMS Inter", sans-serif`; x.fillText(s, cx, 860 + cw * .14); x.fillStyle = '#877A78'; x.font = `600 ${cw * .2}px "MMS Inter", sans-serif`; x.fillText(k + (o.start || 1), cx, 860 + cw * .72); x.textAlign = 'left'; });
-  if (o.rec.precision) { x.fillStyle = '#C2BAB8'; x.font = '600 38px "MMS Inter", sans-serif'; x.fillText(`Landing ${window.SSfD(o.rec.precision.avg)} from target, on average`, 90, 1040); }
-  x.fillStyle = '#877A78'; x.font = '600 32px "MMS Inter", sans-serif'; x.fillText('Published by MM Studios', 90, 1260);
-  return new Promise(r => c.toBlob(r, 'image/png')); }
+// (2026-12-02: drawn by ui/sharecard.js, the 1200 x 630 scorecard card; cardOpts maps a round onto it)
+const DAYF = k => { const d = new Date(k + 'T12:00:00'); return isNaN(d) ? k : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
+const cardOpts = o => { const cid = (o.holes[0] && o.holes[0].spec || {}).course, crs = COURSES.find(c => c.id === cid), back = /^(augusta|lakes)$/.test(cid || '') && o.holes.length <= 9;
+  // one course, or one grouped course (Augusta / The Lakes Front 9 + Back 9 in a Full 18)
+  const grp = c => { const x = COURSES.find(k => k.id === c); return x && x.group || c; }, same = o.holes.every(h => grp((h.spec || {}).course) === grp(cid));
+  return { holes: o.holes.map((h, k) => ({ name: h.name, par: h.par, length: h.length, no: o.start ? o.start + k : k + 1 + (back && same ? 9 : 0) })), strokes: o.rec.strokes, title: o.title, sub: o.date ? DAYF(o.date) : DAYF(MM.dateKey()),
+    base: same && crs ? (crs.col[0] === '#00563B' ? '#0B3D2C' : crs.col[0]) : undefined, accent: same && crs ? crs.col[1] : undefined, precision: o.rec.precision, dist: window.SSfD }; };
+async function scoreImage(o) { return SCARD.blob(cardOpts(o)); }
 let roundPB = new Set(), goalAw = []; // goalAw: the daily goals this round finished (docs/systems-design.md 2.4), for the result card
 const pbChip = () => { let c = $('hPB'); if (!c) { const sub = $('hSub'); if (!sub) return null; c = el('small', 'ss-pb'); c.id = 'hPB'; sub.after(c); } return c; };
 window.SSUI = {
   pickGhost, // the card between holes opens the ghost picker (game.js holeDone)
-  holeStart(h) { if (G.hi === 0) { roundPB = new Set(); goalAw = []; } const c = pbChip(); if (!c) return; const prac = G.R && G.R.mode === 'practice', b = PB.best(h.id), r = PB.range(h.id), v = b != null ? b : prac ? r : null;
+  holeStart(h) { HP.holeStart(h); if (G.hi === 0) { roundPB = new Set(); goalAw = []; } const c = pbChip(); if (!c) return; const prac = G.R && G.R.mode === 'practice', b = PB.best(h.id), r = PB.range(h.id), v = b != null ? b : prac ? r : null;
     c.hidden = v == null; if (v == null) return; c.className = 'ss-pb ss-pb--' + pbCls(v, h.par); c.textContent = (b == null ? 'Range ' : 'Best ') + v; },
   holeOut(h, st, mode) { const r = PB.hole(h.id, st.picked ? 0 : st.strokes, mode);
     { const be = conn ? conn.backend : null, d = st.strokes - h.par, note = (k, n) => be ? MM.goals.asAwards(MM.goals.note(be, 'swing', k, n)) : []; // the daily goals: reported after the hole, never read by the sim
@@ -322,6 +316,8 @@ window.SSUI = {
         quiet: [R.link ? { label: 'Challenge a friend', icon: 'share', attrs: 'data-challenge', onClick: shareText } : null, { label: UI.WORDS.share, icon: 'share', attrs: 'data-share', onClick: shareImg }, { label: 'Menu', icon: 'today', attrs: 'data-menu', onClick: home }].filter(Boolean), onHome: home, earned }).el;
     }
     if (TM) TM.resultLink(col, { screen: o.daily ? 'daily result' : 'round result' });
+    { const sp = card.querySelector('.ss-score'); if (sp) SCARD.mount(sp.parentNode, { ...cardOpts({ rec, holes: o.holes, title: R.mode === 'daily' ? 'Daily round' : title, date: R.key, start: R.start }), // the share card on every round-complete card
+      text: String(o.share || '').replace(/^Scout Swing · [^\n]*/, `Scout Swing${DOT}${R.mode === 'daily' ? 'Daily ' + R.key : title}`), toast: m => UI.toast(m) }); }
     col.querySelector('.mms-res__h').focus({ preventScroll: true }); } };
 // a friend, club, league or challenge link opened this page (CLUBS.md, SOCIAL.md): a challenge's sheet starts the round that answers it
 if (conn) UI.acceptLinks(conn, { onChange: () => { if (last === 'title' && !menu.classList.contains('hide')) FILL.title(); }, onChallenge: () => daily(), onBoard: () => show('board') });
