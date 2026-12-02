@@ -48,6 +48,13 @@ export function cardHTML(o) {
 }
 
 // f: the answer of GET /daily/swing/field; mine: { toPar, strokes (this hole) }
+// the rivalry line under the place: how far to the next score up and the place it holds ("1 stroke behind T3"), or the lead
+export function chaseHTML(hist, me) {
+  if (!me || !hist) return ''; const better = hist.filter(h => h.toPar < me.toPar), worse = hist.filter(h => h.toPar > me.toPar);
+  if (!better.length) { const tie = (hist.find(h => h.toPar === me.toPar) || {}).n || 0; if (tie) return `<p class="sc-fc">Tied for the lead</p>`;
+    return worse.length ? `<p class="sc-fc"><b>Leading</b> by ${Math.min(...worse.map(h => h.toPar)) - me.toPar}</p>` : ''; }
+  const t = Math.max(...better.map(h => h.toPar)), d = me.toPar - t, above = better.filter(h => h.toPar < t).reduce((a, h) => a + h.n, 0), grp = better.find(h => h.toPar === t).n;
+  return `<p class="sc-fc"><b>${d} stroke${d === 1 ? '' : 's'}</b> behind ${grp > 1 ? 'T' : '#'}${above + 1}</p>`; }
 export function fieldHTML(f, mine) {
   if (!f || !f.n) return `<div class="sc-f"><div class="sc-fk">The field after hole ${f ? f.through : ''}</div><p class="sc-fp">You are the first golfer through this hole today.</p></div>`;
   const me = f.me, n = f.n + 1, place = me ? `${me.tied ? 'T' : ''}${ord(me.place)}` : '', k = f.through;
@@ -58,7 +65,7 @@ export function fieldHTML(f, mine) {
   const avg = f.avg && f.avg[k - 1], hole = mine && mine.strokes != null ? `You ${mine.strokes}` : '';
   return `<div class="sc-f">
     <div class="sc-fk">The field after hole ${k}</div>
-    ${me ? `<p class="sc-fp"><b>${place}</b> of ${n} golfer${n === 1 ? '' : 's'} at ${toParText(me.toPar)}${me.behind ? `, ahead of ${me.behind}` : ''}</p>` : `<p class="sc-fp">${f.n} golfer${f.n === 1 ? '' : 's'} through hole ${k}</p>`}
+    ${me ? `<p class="sc-fp"><b>${place}</b> of ${n} golfer${n === 1 ? '' : 's'} at ${toParText(me.toPar)}${me.behind ? `, ahead of ${me.behind}` : ''}</p>${chaseHTML(f.hist, me)}` : `<p class="sc-fp">${f.n} golfer${f.n === 1 ? '' : 's'} through hole ${k}</p>`}
     <div class="sc-h" role="img" aria-label="Scores to par after hole ${k}: ${f.hist.map(h => `${h.n} at ${toParText(h.toPar)}`).join(', ')}">${span.map(t => { const c = all.get(t) || 0, mineHere = me && me.toPar === t;
       return `<span class="${mineHere ? 'me' : ''}"><i style="height:${c ? Math.max(8, Math.round(100 * c / Math.max(max, 1))) : 0}%"></i><small>${toParText(t)}</small></span>`; }).join('')}</div>
     <ul class="sc-fl">
@@ -109,7 +116,7 @@ export const CSS = `
 .sc-key .sc-m.eg,.sc-key .sc-m.db{box-shadow:0 0 0 1.5px #F4ECDC,0 0 0 2.5px currentColor}
 .sc-f{margin-top:10px;background:rgba(244,236,220,.08);border:1px solid rgba(244,236,220,.18);border-radius:10px;padding:10px;text-align:left}
 .sc-fk{font:800 9px/1 var(--mms-font-ui,Inter,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:var(--mms-ink-3,#b8ab9a)}
-.sc-fp{margin:6px 0 8px;font-size:14px;color:var(--mms-cream,#F4ECDC)}.sc-fp b{font:400 26px/1 var(--mms-font-display,serif);color:#FF5408;margin-right:4px}
+.sc-fc{margin:-4px 0 8px;font:600 12px/1.2 var(--mms-font-ui,Inter,sans-serif);color:#C2BAB8}.sc-fc b{color:#FFB48A}.sc-fp{margin:6px 0 8px;font-size:14px;color:var(--mms-cream,#F4ECDC)}.sc-fp b{font:400 26px/1 var(--mms-font-display,serif);color:#FF5408;margin-right:4px}
 .sc-h{display:flex;align-items:flex-end;gap:3px;height:58px;padding-bottom:14px;position:relative}
 .sc-h span{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
 .sc-h i{display:block;width:100%;max-width:22px;background:rgba(244,236,220,.35);border-radius:3px 3px 0 0}

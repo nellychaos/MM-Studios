@@ -297,6 +297,28 @@ T('v3i strike, landing, putter, pin, water', () => {
   let er = 0; for (let r = 0; r < 80 && wet(L.x, L.y - r); r += .05) er = r;
   ok(er > 5 && H.surf(L.x, L.y - er + .1) === 'water' && H.surf(L.x, L.y - er - .2) !== 'water' && [...Array(400)].every((_, i) => { const x = L.x - 60 + (i % 20) * 6.1, y = L.y - 40 + Math.floor(i / 20) * 4.1; const w = wet(x, y); return (H.surf(x, y) === 'water') === w || [[.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([a, b]) => wet(x + a, y + b) !== w); }), 'water hazard edge matches the drawn water');
 });
+// macro and social (career.js, Nelson 2026-12-02): Beat my score codes round-trip and reject a mangled one; the vs standing; the career's
+// handicap, tiers, streak and badges
+T('career', () => { const CA = require('./career.js'), ids = HO.SPECS.filter(s => s.course === 'augusta' && !s.retired).map(s => s.id), st = ids.map((_, i) => 3 + (i % 3));
+  const code = CA.encode({ holes: ids, strokes: st, name: 'Alba_Tross<script>' }), back = CA.decode(code);
+  ok(back && back.holes.join() === ids.join() && back.strokes.join() === st.join() && back.name === 'Alba_Trossscript' && back.total === st.reduce((a, b) => a + b, 0), 'challenge round-trip ' + JSON.stringify(back));
+  ok(code.length < 120 && /^[\w-]+$/.test(code), 'challenge code is short and URL-safe: ' + code.length);
+  ok(CA.decode(code.slice(0, -2) + (code.slice(-2) === 'AA' ? 'BB' : 'AA')) === null && CA.decode('nonsense') === null && CA.decode('') === null, 'a mangled code is refused');
+  const amen = CA.decode(CA.encode({ holes: CA.AMEN, strokes: [4, 2, 5], name: 'Nelson', title: 'Amen Corner' })); ok(amen && amen.title === 'Amen Corner' && amen.total === 11, 'Amen Corner code');
+  ok(CA.link('https://mmstudios.games/swing/?x=1#y', 'abc') === 'https://mmstudios.games/swing/?beat=abc', 'link');
+  let v = CA.vs([4, 3], [5, 4, 3]); ok(v.diff === 2 && v.text === '2 UP' && !v.done, 'vs up ' + JSON.stringify(v));
+  v = CA.vs([5, 4, 4], [5, 4, 3]); ok(v.diff === -1 && v.text === '1 DOWN' && v.done && v.result === 'loss', 'vs down at the end');
+  v = CA.vs([5], [5, 4]); ok(v.text === 'EVEN', 'vs even');
+  ok(CA.handicap([{ n: 9, par: 36, total: 40 }, { n: 9, par: 36, total: 38 }]) === null, 'no handicap before 3 rounds');
+  const hc = CA.handicap([{ n: 9, par: 36, total: 40 }, { n: 9, par: 36, total: 38 }, { n: 9, par: 36, total: 37 }, { n: 3, par: 12, total: 11 }, { n: 9, par: 36, total: 45 }]); ok(hc === -2, 'handicap best 40% scaled to 18: ' + hc);
+  ok(CA.tierOf(-10).name === 'Legend' && CA.tierOf(-5).name === 'Tour' && CA.tierOf(-2).name === 'Club Pro' && CA.tierOf(0).name === 'Scratch' && CA.tierOf(30).name === 'Rookie' && CA.tierOf(null).name === 'Unranked', 'tiers');
+  const hs = ids.map(id => ({ id, par: HO.SPECS.find(s => s.id === id).par })); let c = CA.blank();
+  let r = CA.record(c, { day: '2026-12-01', mode: 'course', course: 'augusta', holes: hs, strokes: hs.map((h, i) => i === 1 ? h.par - 1 : i === 2 ? 1 : h.par), picked: hs.map(() => false), allCourses: ['augusta'] });
+  const got = r.fresh.map(b => b.id).sort().join(); ok(got === 'ace,amen,birdie,bogeyfree,collector,eagle,under9', 'badges ' + got);
+  r = CA.record(r.career, { day: '2026-12-02', mode: 'daily', holes: hs.slice(0, 3), strokes: [9, 9, 9], allCourses: ['augusta'], vs: 'win' }); ok(r.streak === 2 && r.fresh.map(b => b.id).join() === 'giant' && r.career.wins === 1, 'streak and giant killer');
+  r = CA.record(r.career, { day: '2026-12-05', mode: 'daily', holes: hs.slice(0, 3), strokes: [4, 4, 4], allCourses: ['augusta'] }); ok(r.streak === 1 && r.career.streak.best === 2 && r.hcp.after != null, 'a gap restarts the streak');
+  ok(CA.streakNow(r.career, '2026-12-06') === 1 && CA.streakNow(r.career, '2026-12-08') === 0, 'streak now');
+  const pk = CA.record(CA.blank(), { day: '2026-12-01', mode: 'course', holes: hs, strokes: hs.map(h => h.par), picked: hs.map((_, i) => i === 0), allCourses: [] }); ok(!pk.fresh.some(b => b.id === 'bogeyfree'), 'a picked-up hole is not bogey-free'); });
 if (!quick) T('solver (new controls)', () => { const out = []; for (const s of SOLVE()) { const f = []; for (const k of ['2026-10-26', '2026-10-31']) f.push(SO.playHole(RU.round(k), s.id, 'full', 1, 1, true).strokes);
     const avg = f.reduce((a, b) => a + b, 0) / f.length; out.push(`${s.id} ${avg.toFixed(1)}`); ok(avg <= s.par + 2, s.id + ' new controls: a good player still scores (' + avg + ')'); } console.log('new controls: ' + out.join(' · ')); });
 if (!quick) T('solver', () => { const keys = ['2026-10-26', '2026-10-28', '2026-10-31', '2026-11-02'], out = [];

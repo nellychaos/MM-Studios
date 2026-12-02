@@ -3,6 +3,7 @@
 import * as SC from './scorecard.js'; // the printed scorecard (game.js's card between holes uses it too)
 import { pickGhost } from './ghost.js'; // play a ghost in the Daily: the picker and the match chip (ui/ghost.js)
 import * as SCARD from './sharecard.js'; import * as HP from './hole-preview.js'; // the PNG share card and the tee mini-map with the elevation badge (sprint track 2)
+import * as SOC from './social.js'; // Beat my score links, the vs chip, the career and the next-round loop (ui/social.js on career.js)
 const $ = id => document.getElementById(id), G = window.V3, A = G.api, SIM = window.GolfSim, AU = window.GolfAudio || { settings: () => ({}), set() {}, music() {} };
 const ls = localStorage, el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 // the assist levels (rules.js LEVELS): the name, then what each does, then the help in the shot (Beginner and Amateur)
@@ -94,6 +95,7 @@ const FILL = {
     { const lg = m.querySelector('.mms-logo'); if (lg) { const i = new Image(); i.className = 'mms-logo'; i.alt = 'Scout Swing'; i.src = SS_LOGO; lg.replaceWith(i); } }
     // the Swing wordmark: Scout in the display face over the game name, Scout's silhouette in orange (the family logo lockup)
     const rec = m.querySelector('.mms-l3__done'); if (rec) { const p = m.querySelector('[data-play]'); if (p) p.hidden = true; const r = m.querySelector('[data-replay]'); if (r) { r.classList.remove('mms-qb--ghost'); r.classList.add('mms-cta'); } }
+    SOC.title(m); SOC.titleChip(m); // a Beat my score link's banner, and the tier and streak chip (one tap: the career)
   },
   practice() { const m = mount('practiceMount');
     m.append(UI.appbar({ title: 'Practice' }));
@@ -139,6 +141,8 @@ const FILL = {
     const s = AU.settings(), U = ls.getItem('ss.units') || 'm', wrap = UI.el('<div class="mms-col" style="width:100%;gap:12px"></div>'); m.append(wrap);
     const bestRows = COURSES.map(c => { const hs = holesOf(c.id), par = hs.reduce((a, h) => a + h.par, 0), rb = PB.roundBest(hs.map(h => h.id)), sb = sumBest(hs);
         return { icon: 'flag', title: c.name, sub: sb.n ? `${sb.n}/9 holes${sb.n === 9 ? DOT + 'best holes ' + fmtR(sb.t - par) : ''}` : 'Not played', value: rb != null ? 'Round ' + fmtR(rb - par) : '' }; });
+    { const am = SOC.amen(), ab = am ? PB.roundBest(am.ids) : null; if (ab != null) bestRows.push({ icon: 'flag', title: 'Amen Corner', sub: 'Augusta 11, 12, 13', value: 'Round ' + fmtR(ab - am.par) }); }
+    const cr = UI.el(`<div class="mms-col" style="width:100%"><p class="mms-sect">Career</p>${UI.rows([SOC.careerRow()])}</div>`); cr.querySelector('[data-career]').onclick = () => SOC.sheet(); wrap.append(cr);
     wrap.append(UI.el(`<div class="mms-col" style="width:100%"><p class="mms-sect">Personal bests</p>${UI.rows(bestRows)}</div>`));
     const box = UI.el('<div style="width:100%"></div>'); wrap.append(box);
     // the core settings panel (the same order and words in every game): Play, Sound, Access, More (How to play, Your player, Clubs,
@@ -196,7 +200,7 @@ function openBag(from) { ret = from; show('bag'); }
 async function daily(day) { hide(); const c0 = conn && conn.social ? conn.social.activeChallenge('swing') : null, past = MM.archive.past('swing', conn, day), ch = c0 && c0.day === (past || G.key) ? c0 : null; // G.key: today, or the ?day= of a test
   let inputs = null, level; if (ch && !conn.noApi) { try { const v = await Promise.race([conn.social.challenge(ch.code), new Promise(r => setTimeout(r, 3000))]); inputs = v && v.target && v.target.ghost; level = v && v.target && v.target.ghostLevel; } catch (e) { inputs = null; } } // the ghost plays at the sender's level
   round('daily', null, ch ? { key: past || G.key, mode: 'daily', name: ch.from, inputs, level } : past ? { key: past, mode: 'daily' } : null); }
-function round(md, holes, ch, opt) { lastRound = [md, holes, opt]; hide(); A.startRound(md, ch || null, holes, opt); tut.start(md);
+function round(md, holes, ch, opt) { lastRound = [md, holes, opt]; hide(); SOC.roundStarted(md, holes); A.startRound(md, ch || null, holes, opt); tut.start(md);
   if (TM) TM.playStart(md === 'course' ? 'free play' : md === 'practice' ? 'range' : md, { holes: holes ? holes.length : md === 'weekend' ? 9 : 3, challenge: !!ch,
     course: opt && opt.label ? opt.label : undefined, progress: () => ({ hole: G.hi + 1, strokes: (G.res || []).reduce((a, r) => a + r, 0) }) }); }
 // the core pause sheet (core/GAME-CONTRACT.md, the same as Smash and Sixes): where and the score, Resume (orange), then Swing's own
@@ -285,10 +289,12 @@ window.SSUI = {
       par = o.holes.reduce((a, h) => a + h.par, 0), rec = o.rec, card = $('ssres'); $('card').classList.remove('on');
     const rpb = R.mode === 'course' && (o.holes.length === 9 || o.holes.length === 18 || R.label === AMEN.label) ? PB.round(o.holes.map(h => h.id), rec.total) : '';
     if (R.mode === 'daily' && R.key === MM.dateKey() && conn) goalAw = goalAw.concat(MM.goals.asAwards(MM.goals.note(conn.backend, 'swing', 'daily'))); // a daily goal
-    const earned = goalAw.length ? { list: goalAw, label: 'New from this round' } : undefined;
+    const soc = SOC.end({ ...o, title: R.mode === 'daily' ? 'Daily round' : title }), aw = goalAw.concat(soc.earned); // the career: badges, a tier step, the vs card
+    const earned = aw.length ? { list: aw, label: 'New from this round' } : undefined;
     // the match against the ghost (golf-v3/match.js): the result under the scorecard and a line in the share text ("Beat Alba_Tross 2 and 1")
     const ms = o.match && o.ghost && window.GolfMatch ? o.match : null, gname = o.ghost ? o.ghost.name || 'Friend' : '';
-    const status = ms && ms.done ? SC.matchHTML(ms, gname, window.GolfMatch, { end: true }) : undefined, shareLine = ms && ms.done ? window.GolfMatch.resultText(ms, gname) : undefined;
+    const status0 = ms && ms.done ? SC.matchHTML(ms, gname, window.GolfMatch, { end: true }) : '', nextR = SOC.nextRow(soc.next, hs => { close(); round('course', hs, null, optFor(hs)); });
+    const status = status0 || soc.status || nextR ? (() => { const d = UI.el(`<div style="display:flex;flex-direction:column;gap:10px">${status0}${soc.status}</div>`); if (nextR) d.append(nextR); return d; })() : undefined, shareLine = ms && ms.done ? window.GolfMatch.resultText(ms, gname) : undefined;
     const verdict = rec.toPar <= -2 ? 'A round to frame' : rec.toPar < 0 ? 'Under par' : rec.toPar === 0 ? 'Level par' : rec.toPar <= 3 ? 'Close to par' : 'Back tomorrow';
     if (TM) TM.playEnd('done', { total: rec.total, to_par: rec.toPar });
     card.hidden = false; delete document.body.dataset.card; document.body.dataset.card = 'end';
@@ -297,6 +303,7 @@ window.SSUI = {
       <div class="ss-score"><b>${fmt(rec.toPar)}</b>${rpb === 'pb' ? '<span class="ss-pbtag">PB</span>' : ''}<span>${rec.total} stroke${rec.total === 1 ? '' : 's'}${DOT}par ${par}${rec.precision ? `<br>${UI.icon('practice')} ${window.SSfD(rec.precision.avg)} from target` : ''}</span></div>
       ${(SC.ensureStyle(), SC.cardHTML({ holes: o.holes, strokes: rec.strokes, putts: rec.putts, title: R.mode === 'daily' ? `Daily round${DOT}${R.key}` : title, start: R.start || 1, dist: window.SSfD, pb: roundPB,
         extra: o.ghost ? [{ label: o.ghost.name || 'Friend', strokes: o.ghost.rec.strokes }] : [] }))}
+      ${soc.strip}
       ${roundPB.size ? `<p class="mms-hint ss-pbkey"><i></i>Personal best on ${roundPB.size === 1 ? 'this hole' : roundPB.size + ' holes'}</p>` : ''}</div>`));
     let col;
     if (o.daily) col = UI.result(card, { game: 'swing', rec: o.daily, store: mstore, conn, practice: !o.ranked, head: verdict, panel, status, shareLine,
@@ -313,12 +320,20 @@ window.SSUI = {
         catch (e) { if (e && e.name !== 'AbortError') { try { await navigator.clipboard.writeText(share); UI.toast('Copied'); } catch (e2) { UI.toast('Share is not available here'); } } } };
       col = UI.resultCard(card, { game: 'swing', kicker: `${title}${DOT}Practice`, head: verdict, panel, status, sr: rec.strokes.map((s, k) => `hole ${k + 1}: ${s} on a par ${o.holes[k].par}`).join(', '),
         cta: { label: UI.WORDS.again, icon: 'again', attrs: 'data-again', onClick: () => { close(); round(lastRound ? lastRound[0] : R.mode, lastRound ? lastRound[1] : null, null, lastRound ? lastRound[2] : undefined); } },
-        quiet: [R.link ? { label: 'Challenge a friend', icon: 'share', attrs: 'data-challenge', onClick: shareText } : null, { label: UI.WORDS.share, icon: 'share', attrs: 'data-share', onClick: shareImg }, { label: 'Menu', icon: 'today', attrs: 'data-menu', onClick: home }].filter(Boolean), onHome: home, earned }).el;
+        quiet: soc.challenge ? [{ label: soc.challenge.label, icon: 'share', attrs: 'data-challenge', onClick: soc.challenge.onClick }, { label: UI.WORDS.share, icon: 'share', attrs: 'data-share', onClick: shareImg }] // Beat my score: the link carries the score hole by hole
+          : [R.link ? { label: 'Challenge a friend', icon: 'share', attrs: 'data-challenge', onClick: shareText } : null, { label: UI.WORDS.share, icon: 'share', attrs: 'data-share', onClick: shareImg }, { label: 'Menu', icon: 'today', attrs: 'data-menu', onClick: home }].filter(Boolean), onHome: home, earned }).el;
     }
     if (TM) TM.resultLink(col, { screen: o.daily ? 'daily result' : 'round result' });
     { const sp = card.querySelector('.ss-score'); if (sp) SCARD.mount(sp.parentNode, { ...cardOpts({ rec, holes: o.holes, title: R.mode === 'daily' ? 'Daily round' : title, date: R.key, start: R.start }), // the share card on every round-complete card
       text: String(o.share || '').replace(/^Scout Swing · [^\n]*/, `Scout Swing${DOT}${R.mode === 'daily' ? 'Daily ' + R.key : title}`), toast: m => UI.toast(m) }); }
     col.querySelector('.mms-res__h').focus({ preventScroll: true }); } };
+// the round's name and first hole number for a list of holes (a Beat my score link or the Up next row): Amen Corner, a nine or Full 18 of a grouped course, a course
+const optFor = ids => { const k = ids.join(), of = c => holesOf(c).map(h => h.id).join();
+  if (k === AMEN.ids.join()) return { label: AMEN.label, start: AMEN.start, link: swingUrl('amen') };
+  for (const g of GROUPS) { if (k === of(g.front)) return { label: `${g.name}${DOT}Front 9`, start: 1 }; if (k === of(g.back)) return { label: `${g.name}${DOT}Back 9`, start: 10 };
+    if (k === of(g.front) + ',' + of(g.back)) return { label: `${g.name}${DOT}Full 18`, start: 1, link: swingUrl(g.id + '18') }; }
+  return undefined; };
+SOC.init({ UI, A, round: (md, hs) => round(md, hs, null, optFor(hs)), courses: COURSES, today: () => (MM && MM.dateKey ? MM.dateKey() : new Date().toISOString().slice(0, 10)) });
 // a friend, club, league or challenge link opened this page (CLUBS.md, SOCIAL.md): a challenge's sheet starts the round that answers it
 if (conn) UI.acceptLinks(conn, { onChange: () => { if (last === 'title' && !menu.classList.contains('hide')) FILL.title(); }, onChallenge: () => daily(), onBoard: () => show('board') });
 show('title');
