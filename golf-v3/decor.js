@@ -30,9 +30,11 @@ export const THEMES = {
   // proposals only (not on a course yet; preview with ?theme=desert|clifftop) (picked per hole by spec.theme, or ?theme= for dev): own palette (ground), mood, sky and ambience
   // v10: Augusta National. Lush Georgia parkland, tall pines, azaleas and camellias, bright white sand, pine-straw waste.
   augusta: { mix: [.72, .18, .1], leaf: ['#2F5A32', '#3E6E38', '#5C7A3A', '#C9A24A'], pine: [.38, .28, .16], flowers: ['#E8A0BF', '#F2EBE8', '#E7A3C4', '#F2C230'], mark: 'hut', marks: { au9: 'clubhouse' }, back: 'hills', shrub: '#8A3A5A',
+    blooms: ['#E0457B', '#F08CB4', '#F4EEF0', '#C8283C', '#B0408A'], stone: ['#B9AE9A', '#D4CAB6', '#A39784'],   // v10b: azalea magenta, pink and white, camellia red, a purple azalea; Augusta fieldstone for the bridges
     ground: { rk: .35, grass: ['#2F5A28', '#3A6A30'], fair: ['#4E8A3A', '#5A9644'], greenT: ['#3E7A32', '#4A8A3A'], sand: ['#F4EED8', '#EDE6CC'], waste: ['#C4A06A', '#B8945C'] }, mood: 'park', sky: 'proc', amb: 'park', water: ['#2E5A5A', '#7AABAB'] },
   // v10: The Lakes, Sydney. Sandbelt-meets-wetlands: pale kikuyu, bold bright sand, paperbark and eucalyptus colour, tea-coloured water.
-  lakes: { mix: [.35, .4, .25], leaf: ['#6B7A44', '#8A8E4A', '#A89A5A', '#5E6A3A'], pine: [.2, .22, .18], flowers: ['#E8C547', '#FFFFFF', '#C7A05A'], mark: 'hut', marks: { lk9: 'clubhouse', lk2: 'boathouse' }, back: 'hills', shrub: '#5C6B2E', rocks: 8,
+  lakes: { mix: [.35, .4, .25], leaf: ['#7A8A5E', '#8E9A6C', '#6C7C52', '#A3A276'], pine: [.2, .22, .18], flowers: ['#E8C547', '#FFFFFF', '#C7A05A', '#D8503C'], mark: 'hut', marks: { lk9: 'clubhouse', lk2: 'boathouse' }, back: 'hills', shrub: '#5C6B2E', rocks: 8,
+    reeds: 1, reedC: ['#6E8A40', '#9C9A58', '#B4A866'], blooms: ['#D8503C', '#E8C547'], stone: ['#C9B48E', '#DCCAA4', '#B09A74'],   // v10b: dense wetland reeds and rushes, bottlebrush red and wattle gold, Sydney sandstone
     ground: { rk: .5, grass: ['#8A9A4A', '#7A8A42'], fair: ['#9AB05A', '#A6BA66'], greenT: ['#7AA64C', '#86B056'], sand: ['#F0E2B4', '#E6D6A4'], waste: ['#E2D09A', '#D4C28C'] }, mood: 'links', sky: 'proc', amb: 'links', water: ['#2A5A58', '#7AB0A8'] },
   desert:    { mix: [.1, .5, .4], leaf: ['#7E8F55', '#93A266', '#6B7A45', '#A9A878'], pine: [.2, .22, .3], flowers: ['#E8A23A', '#D9534F', '#F2D16B'], mark: 'adobe', back: 'mesas', shrub: '#8A8A5A', rocks: 110, cacti: 1,
     ground: { grass: ['#C9A878', '#B8956A'], fair: ['#7FA34E', '#8CAE58'], greenT: ['#6E9E48', '#79A852'], sand: ['#E6C49A', '#DDB88C'], waste: ['#D2AD80', '#C29C70'] }, mood: 'desert', sky: 'proc', amb: 'desert', water: ['#2E7C8C', '#A8D8E0'] },
@@ -156,14 +158,15 @@ export function rockGeo(det = 1, stone = '#8E8A80', moss = '#6E7A44', flat = tru
 const rockPart = (r, stone, m) => { const g = rockGeo(1, stone, '#5E7040').clone(); g.scale(r, r, r); g.applyMatrix4(m); return g; };
 // a bush: four to six leafy masses in one welded mesh, dark underneath and inside, light on top; gorse adds yellow flowers on the faces in the sun
 const _BUSH = {};
-export function bushGeo(gorse = false, col = '#3E6131') { const key = gorse + col; if (_BUSH[key]) return _BUSH[key];
-  let sd = gorse ? 71 : 37; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, parts = [], G = C(col), Y = C('#E8C53A'), Y2 = C('#F2D85A'), t = new THREE.Color(), nM = gorse ? 6 : 5;
+export function bushGeo(gorse = false, col = '#3E6131', bloom = null) { const key = gorse + col + (bloom || ''); if (_BUSH[key]) return _BUSH[key];
+  let sd = gorse ? 71 : 37; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, parts = [], G = C(col), Y = C(bloom || '#E8C53A'), Y2 = bloom ? C(bloom).lerp(C('#FFFFFF'), .3) : C('#F2D85A'), t = new THREE.Color(), nM = gorse ? 6 : 5;
   for (let m = 0; m < nM; m++) { const a = m / nM * 6.28 + r() * .8, d = m === 0 ? 0 : .45 + r() * .3, sz = m === 0 ? .78 : .5 + r() * .25, g = _weld(new THREE.IcosahedronGeometry(1, 1)), p = g.attributes.position, ph = r() * 9;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .14 * Math.sin(x * 4 + ph) * Math.cos(z * 3.6 - y * 2 + ph); p.setXYZ(i, x * k * sz + Math.cos(a) * d, Math.max(-.05, y * k * sz * .72 + .42 + (m ? -.08 : .12)), z * k * sz + Math.sin(a) * d); }
     g.computeVertexNormals(); const n = g.attributes.normal, c = new Float32Array(p.count * 3), warm = (r() - .5) * .16;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), out = Math.min(1, Math.hypot(x, z) / 1.1), up = n.getY(i), k = (.5 + .5 * Math.min(1, y / .95)) * (.78 + .22 * out) * (.86 + .2 * (up * .5 + .5));
       t.copy(G).multiplyScalar(k); t.r *= 1 + warm; t.b *= 1 - warm;
       if (gorse && up > -.1 && Math.sin(x * 23 + z * 19) * Math.sin(y * 21 - x * 7) > .25) t.lerp(Math.sin(x * 31) > 0 ? Y : Y2, .85 * (.6 + .4 * up));   // gorse flowers
+      else if (bloom && up > -.35 && Math.sin(x * 17 + z * 13) * Math.sin(y * 15 - x * 5) > -.35) t.lerp(Math.sin(x * 29 + z * 7) > 0 ? Y : Y2, .9 * (.65 + .35 * Math.max(0, up)));   // v10b: a bush in full bloom
       c[i * 3] = t.r; c[i * 3 + 1] = t.g; c[i * 3 + 2] = t.b; }
     g.setAttribute('normal', n); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); parts.push(g); }
   let nv = 0, ni = 0; for (const g of parts) { nv += g.attributes.position.count; ni += g.index.count; } const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), cl = new Float32Array(nv * 3), idx = new Uint16Array(ni); let o = 0, io = 0;
@@ -188,6 +191,12 @@ export function* dressSteps(world, H, G, desat) {
   // swing-props: bushes as clusters of leafy masses with depth (dark inside and underneath), gorse in its own mesh with its flowers
   const shC = C(T.shrub), bush = shrubs.filter(p => p[3] < 2), gorse = shrubs.filter(p => p[3] >= 2), bm = lam({ vertexColors: true });
   inst(bushGeo(false, '#FFFFFF'), bm, bush, (p, i, m) => { M.compose(V.set(p[0], z(p[0], p[1]) - .12, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(p[2] * 1.25, p[2] * (.85 + p[3] * .3), p[2] * 1.25)); m.setColorAt(i, desat(shC).multiplyScalar(.85 + p[3] * .3)); }, 'shrubs');
+  if (H.spec.blooms && T.blooms) { let s2 = (H.spec.seed || 1) * 104729 + 7; const r2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647, BL = T.blooms, grp = BL.map(() => []);
+    // v10b: flowering shrub banks placed by the hole (spec.blooms: { x, y, r, n, c }): azaleas and camellias at Augusta, bottlebrush and wattle at The Lakes.
+    // Low (under 1.15 m, like the other shrubs, so no ball visibly passes through one) and never on a fairway, green, fringe, tee, sand, path or water
+    const okB = (x, y) => { for (const [dx, dy] of [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]]) if (/fairway|green|fringe|tee|bunker|pot|path|water/.test(H.surf(x + dx, y + dy)) || wet(x + dx, y + dy)) return false; return true; };
+    for (const b of H.spec.blooms) for (let i = 0; i < (b.n || 10); i++) { const a = r2() * 6.28, d = Math.sqrt(r2()) * b.r, x = b.x + Math.cos(a) * d, y = b.y + Math.sin(a) * d, k = b.c != null ? b.c % BL.length : Math.floor(r2() * BL.length), sz = .7 + r2() * .3, rr = r2(); if (okB(x, y)) grp[k].push([x, y, sz, rr]); }
+    D.blooms = 0; BL.forEach((c, k) => { if (!grp[k].length) return; D.blooms += grp[k].length; inst(bushGeo(false, '#3A5A2E', c), bm, grp[k], (p, i, m) => { M.compose(V.set(p[0], z(p[0], p[1]) - .1, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(p[2] * 1.4, p[2] * 1.0, p[2] * 1.4)); m.setColorAt(i, desat('#FFFFFF').multiplyScalar(.9 + p[3] * .2)); }, 'blooms'); }); }
   if (gorse.length) inst(bushGeo(true, '#4E5A2C'), bm, gorse, (p, i, m) => { M.compose(V.set(p[0], z(p[0], p[1]) - .12, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(p[2] * 1.3, p[2] * (.75 + (p[3] % 1) * .3), p[2] * 1.3)); m.setColorAt(i, desat('#FFFFFF').multiplyScalar(.85 + (p[3] % 1) * .25)); }, 'gorse');
   yield;
   // ---------- wildflowers: drifts of coloured points in rough and fescue ----------
@@ -213,7 +222,7 @@ export function* dressSteps(world, H, G, desat) {
   const shore = [], pads = [], stones = []; if (H.wMesh && H.wMesh.rim.length) { const pts = H.wMesh.rim.filter((p, k) => k % 2 === 0), ph = rnd() * 9;
     // reeds grow in clumps with gaps and stones gather in small groups, placed by position (not rim order) so clumps sit in coves and on points alike
     pts.forEach(p => { const cl = Math.sin(p[0] * .23 + ph) * Math.cos(p[1] * .19 + ph * 1.7) * 1.3 + Math.sin((p[0] - p[1]) * .061 + ph * 3) * .7, r = rnd();
-      if (cl > .55) { const nb = 2 + Math.floor(rnd() * 4); for (let b = 0; b < nb; b++) shore.push([p[0] + (rnd() - .5) * 1.8, p[1] + (rnd() - .5) * 1.8, .6 + rnd() * .9, rnd()]); }
+      if (cl > (T.reeds ? .55 - .7 * T.reeds : .55)) { const nb = 2 + Math.floor(rnd() * (T.reeds ? 6 : 4)); for (let b = 0; b < nb; b++) shore.push([p[0] + (rnd() - .5) * (T.reeds ? 2.6 : 1.8), p[1] + (rnd() - .5) * (T.reeds ? 2.6 : 1.8), (.6 + rnd() * .9) * (T.reeds ? 1.25 : 1), rnd()]); }   // v10b: T.reeds, the wetland banks of The Lakes
       else if (cl < -1.0 && r < .5) for (let b = 0; b < 2 + Math.floor(rnd() * 3); b++) stones.push([p[0] + (rnd() - .5) * 1.6, p[1] + (rnd() - .5) * 1.6, .18 + rnd() * .4, rnd()]);
       else if (r < .05) stones.push([p[0], p[1], .3 + rnd() * .4, rnd()]); });
     const dp = H.wMesh.deep; if (themeKey(H) !== 'saltmarsh' && dp.length > 6) { const near = dp.filter(p => p[3] < 6.5);   // lily pads drift in two or three sheltered groups near the bank
@@ -227,7 +236,7 @@ export function* dressSteps(world, H, G, desat) {
     inst(pg, lam({ side: THREE.DoubleSide }), pads, (p, i, m) => { M.compose(V.set(p[0], p[4], -p[1]), Q.setFromEuler(E.set(0, p[3] * 6.28, 0)), SC.setScalar(p[2])); m.setColorAt(i, desat(p[3] > .8 ? '#8FA650' : p[3] > .4 ? '#5E7E3A' : '#4E6E36').multiplyScalar(.85 + p[3] * .25)); }, 'lily-pads', true); }
   // reeds on the shore
   const rd = new THREE.ConeGeometry(.04, 1, 3); rd.translate(0, .5, 0); const reedG = merge([0, 1, 2, 3, 4].map(k => part(rd, '#ffffff', new THREE.Matrix4().makeRotationZ((k - 2) * .12).premultiply(mt((k - 2) * .09, 0, (k % 2) * .08)))));
-  inst(reedG, world.sway(lam({ vertexColors: true }), .4), shore, (p, i, m) => { M.compose(V.set(p[0], zx(p[0], p[1]) - .2, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(1, p[2] * 1.4, 1)); m.setColorAt(i, desat(p[3] > .5 ? '#7E8F45' : '#A39A55')); }, 'reeds', true);
+  inst(reedG, world.sway(lam({ vertexColors: true }), .4), shore, (p, i, m) => { M.compose(V.set(p[0], zx(p[0], p[1]) - .2, -p[1]), Q.setFromEuler(E.set(0, p[3] * 6, 0)), SC.set(T.reeds ? 1.7 : 1, p[2] * 1.4, T.reeds ? 1.7 : 1)); m.setColorAt(i, desat(T.reedC ? T.reedC[Math.floor(p[3] * T.reedC.length) % T.reedC.length] : p[3] > .5 ? '#7E8F45' : '#A39A55')); }, 'reeds', true);
   yield;
   // ---------- tee furniture: markers, sign, bench, ball washer ----------
   { const [tx, ty] = H.tee, tz = z(tx, ty), parts = [];
@@ -282,11 +291,30 @@ export function* dressSteps(world, H, G, desat) {
     G.add(new THREE.Mesh(merge(parts), vc)); }
   yield;
   // ---------- bridges where the cart path meets water; fences on some holes ----------
-  { const parts = []; for (const L of H.spec.layers) if (L.s === 'path') { const P = L.pts; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let run = null;
+  { const parts = [], SB = H.spec.bridges || [];
+    // v10b: stone arch footbridges (spec.bridges: { x, y, a, len, name }: a is the span's heading in degrees, 0 down the hole). Hogan, Nelson and Sarazen at
+    // Augusta. Two fieldstone side walls cut by a segmental arch (they rise into the parapets), a lighter voussoir ring proud of each face, a paved deck that
+    // humps a little, coping on the parapets and a pier footing at each end. One merged mesh with the other bridges and fences; no collider (presentation only)
+    for (const B of SB) { const ar = (B.a || 0) * Math.PI / 180, dx = Math.sin(ar), dy = Math.cos(ar); let lo = 0, hi = 0;
+      if (B.len) { lo = hi = B.len / 2 - 2.5; } else { while (lo < 14 && (H.surf(B.x - dx * (lo + .5), B.y - dy * (lo + .5)) === 'water' || wet(B.x - dx * (lo + .5), B.y - dy * (lo + .5)))) lo += .5; while (hi < 14 && (H.surf(B.x + dx * (hi + .5), B.y + dy * (hi + .5)) === 'water' || wet(B.x + dx * (hi + .5), B.y + dy * (hi + .5)))) hi += .5; }
+      const len = Math.max(9, lo + hi + 5), mx = B.x + dx * (hi - lo) / 2, my = B.y + dy * (hi - lo) / 2, e0 = [mx - dx * len / 2, my - dy * len / 2], e1 = [mx + dx * len / 2, my + dy * len / 2];
+      const bz = Math.max(z(e0[0], e0[1]), z(e1[0], e1[1])) + .45, SC3 = T.stone || ['#B5AC9C', '#D0C8B8', '#9E9584'], w = B.w || 2.6, hump = Math.min(.55, len * .028), Lb = loc(mx, bz, my, Math.PI - ar);   // loc's local +z runs along (sin ry, -cos ry) in hole metres
+      const span = Math.min(len - 4.5, Math.max(4, len * .55)), rise = Math.min(1.1, span * .2), crown = hump - .38, spring = crown - rise, R = (span * span / 4 + rise * rise) / (2 * rise), cy = spring + rise - R, al = Math.asin(Math.min(1, span / 2 / R)), foot = -2.2;
+      const top = f => hump * (1 - 4 * f * f), side = new THREE.Shape(); side.moveTo(-len / 2, foot); for (let k = 0; k <= 12; k++) { const f = k / 12 - .5; side.lineTo(f * len, top(f) + .62); }
+      side.lineTo(len / 2, foot); side.lineTo(span / 2, foot); side.lineTo(span / 2, spring); side.absarc(0, cy, R, Math.PI / 2 - al, Math.PI / 2 + al, false); side.lineTo(-span / 2, foot); side.closePath();
+      const ring = new THREE.Shape(); ring.absarc(0, cy, R + .36, Math.PI / 2 - al - .02, Math.PI / 2 + al + .02, false); ring.absarc(0, cy, R, Math.PI / 2 + al, Math.PI / 2 - al, true); ring.closePath();
+      for (const sd of [-1, 1]) { const g = new THREE.ExtrudeGeometry(side, { depth: .34, bevelEnabled: false, curveSegments: 10 }); g.rotateY(-Math.PI / 2); g.translate(sd * w / 2 + (sd > 0 ? .34 : 0), 0, 0); parts.push(Lb(g, SC3[0], 0, 0, 0));
+        const rg = new THREE.ExtrudeGeometry(ring, { depth: .06, bevelEnabled: false, curveSegments: 10 }); rg.rotateY(-Math.PI / 2); rg.translate(sd > 0 ? w / 2 + .4 : -(w / 2 + .34), 0, 0); parts.push(Lb(rg, SC3[1], 0, 0, 0));
+        for (let k = 0; k < 10; k++) { const f0 = k / 10 - .5, f1 = f0 + .1, fm = (f0 + f1) / 2, sl = Math.atan2(top(f1) - top(f0), len * .1); parts.push(Lb(BX(.44, .1, len * .1 + .02), SC3[1], sd * (w / 2 + .17), top(fm) + .67, fm * len, -sl, 0)); } }
+      for (let k = 0; k < 12; k++) { const f0 = k / 12 - .5, f1 = f0 + 1 / 12, fm = (f0 + f1) / 2, sl = Math.atan2(top(f1) - top(f0), len / 12); parts.push(Lb(BX(w, .16, len / 12 * .97), k % 2 ? SC3[2] : SC3[0], 0, top(fm) - .02, fm * len, -sl, 0)); }
+      for (const sg of [-1, 1]) parts.push(Lb(BX(w + 1.1, 1.1, .7), SC3[2], 0, -.5, sg * (len / 2 - .3)));
+      D.props.push([mx, my, 'bridge']); (D.stoneBridges = D.stoneBridges || []).push([B.name || 'bridge', Math.round(mx), Math.round(my), +len.toFixed(1)]); }
+    for (const L of H.spec.layers) if (L.s === 'path') { const P = L.pts; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let run = null;
       for (let t = 0; t <= l; t += 1) { const x = a[0] + (b[0] - a[0]) * t / l, y = a[1] + (b[1] - a[1]) * t / l, wet = H.surf(x, y) === 'water';
         if (wet && !run) run = [t, t]; if (wet) run[1] = t; if ((!wet || t + 1 > l) && run) { const t0 = run[0] - 3, t1 = run[1] + 3, mx = a[0] + (b[0] - a[0]) * (t0 + t1) / 2 / l, my = a[1] + (b[1] - a[1]) * (t0 + t1) / 2 / l, len = t1 - t0, ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
+          if (SB.some(B => Math.hypot(B.x - mx, B.y - my) < 16)) { run = null; continue; }   // v10b: a stone bridge stands here
           const bz = Math.max(z(a[0] + (b[0] - a[0]) * t0 / l, a[1] + (b[1] - a[1]) * t0 / l), z(a[0] + (b[0] - a[0]) * t1 / l, a[1] + (b[1] - a[1]) * t1 / l)) + .3;
-          { const L = loc(mx, bz, my, ang), nP = Math.max(4, Math.round(len / .32)), arch = Math.min(.5, len * .04);   // swing-props: planks with gaps on two stringers, a slight arch, posts with caps, a top and a mid rail
+          { const L = loc(mx, bz, my, Math.PI - ang), nP = Math.max(4, Math.round(len / .32)), arch = Math.min(.5, len * .04);   // swing-props: planks with gaps on two stringers, a slight arch, posts with caps, a top and a mid rail
             for (let k = 0; k < nP; k++) { const f = (k + .5) / nP - .5, lz = f * len, ly = arch * (1 - 4 * f * f); parts.push(L(BX(3.1, .07, len / nP * .86), k % 3 ? '#8A6A48' : '#7E6040', 0, ly + .1, lz)); }
             for (const sd of [-1.1, 1.1]) parts.push(L(BX(.2, .3, len), '#5A4632', sd, -.08 + arch * .6, 0));
             for (const sd of [-1.5, 1.5]) { parts.push(L(BX(.1, .1, len), '#6E5238', sd, arch * .7 + 1, 0), L(BX(.06, .06, len), '#6E5238', sd, arch * .7 + .6, 0));
@@ -401,13 +429,13 @@ export function decorTick(world, t) { if (world.decor) for (const f of world.dec
 // or cool cast per leaf mass (some turn early in autumn); aLeaf marks leaves (tinted per instance) against bark (kept as painted).
 const ENVB = w => f => f < .26 || f > .98 ? 0 : w * Math.sqrt(Math.max(0, 1 - ((f - .62) / .36) ** 2)); // broadleaf / birch crown (sim.js)
 const ENV = f => f < .2 ? 0 : Math.max(f <= .8 ? 1.15 * (.8 - f) / .6 : 0, f >= .555 ? .8 * (1.005 - f) / .45 : 0);
-export const treeStyle = H => { const c = H && H.spec && H.spec.course; return c === 'saltmarsh' ? 'links' : c === 'heron' ? 'heath' : c === 'alpine' ? 'alpine' : 'park'; };   // by the course (Longwater's holes borrow old themes)
+export const treeStyle = H => { const c = H && H.spec && H.spec.course; return c === 'saltmarsh' ? 'links' : c === 'heron' ? 'heath' : c === 'alpine' ? 'alpine' : c === 'augusta' ? 'augusta' : c === 'lakes' ? 'lakes' : 'park'; };   // v10b: Augusta and The Lakes draw their own species   // by the course (Longwater's holes borrow old themes)
 // the species per sim kind (0 conifer, 1 broadleaf, 2 birch) and per variant (near shapes; the far shape is variant 0's plan)
 const SPECIES = { park: [['scots', 'scots', 'scots'], ['oak', 'beech', 'oak'], ['birch', 'birch', 'birch']],
   heath: [['scots', 'scots', 'scots'], ['heathoak', 'heathoak', 'beech'], ['birch', 'birch', 'birch']],
   alpine: [['spruce', 'spruce', 'larch'], ['beech', 'beech', 'beech'], ['birch', 'birch', 'birch']],
   augusta: [['scots', 'scots', 'scots'], ['heathoak', 'beech', 'heathoak'], ['birch', 'beech', 'birch']],
-  lakes: [['scots', 'scots', 'scots'], ['beech', 'heathoak', 'beech'], ['birch', 'birch', 'birch']],
+  lakes: [['scots', 'scots', 'scots'], ['gum', 'paperbark', 'gum'], ['paperbark', 'paperbark', 'gum']],   // v10b: Sydney: eucalypt (gum) and pale, papery-barked melaleuca
   links: [['seapine', 'seapine', 'seapine'], ['scrub', 'scrub', 'scrub'], ['buckthorn', 'buckthorn', 'buckthorn']] };
 const KITS = {};
 export function treeKit(seed = 1, style = 'park') { const it = treeKitSteps(seed, style); let r; while (!(r = it.next()).done); return r.value; }
@@ -486,6 +514,9 @@ export function* treeKitSteps(seed = 1, style = 'park') { const key = style + se
     heathoak: lo => broad({ w: 1.1, r0: .09, r1: .045, th: .48, bark: '#5A4A3E', roots: 4, n: 15, f0: .42, f1: .9, rin: .3, rout: .78, s0: .26, s1: .4, fl: .6, h0: .8, hd: .32, skirt: 3, limbs: 5, cap: .26, lean: 0, bend: .012 }, lo),
     beech: lo => broad({ w: 1.1, r0: .085, r1: .05, th: .56, bark: '#8E8C84', top: '#9A978E', roots: 5, n: 10, f0: .5, f1: .9, rin: .3, rout: .62, s0: .36, s1: .5, fl: .66, h0: .9, hd: .18, skirt: 3, limbs: 3, cap: .42, lean: 0 }, lo),
     birch: lo => broad({ w: .8, r0: .05, r1: .018, th: .97, bark: '#E8E4D8', bands: true, roots: 3, n: 11, f0: .36, f1: .94, fk: .8, rin: .3, rout: .78, s0: .16, s1: .26, fl: .75, h0: .86, hd: .26, skirt: 0, limbs: 0, cap: .18, lean: 0, hang: .3, bend: .008 }, lo),
+    // v10b The Lakes: a paperbark (melaleuca): cream-white papery bark, an open, weeping crown; a gum (eucalypt): pale smooth bark, a high, open, clumped crown
+    paperbark: lo => broad({ w: .85, r0: .07, r1: .03, th: .7, bark: '#E4DACA', top: '#F0E8DA', roots: 3, n: 10, f0: .4, f1: .92, fk: .8, rin: .35, rout: .85, s0: .17, s1: .28, fl: .7, h0: .86, hd: .24, skirt: 0, limbs: 2, cap: .2, lean: .06, hang: .22, bend: .006 }, lo),
+    gum: lo => broad({ w: 1, r0: .07, r1: .035, th: .62, bark: '#D6CEBE', top: '#C4B6A0', roots: 3, n: 9, f0: .55, f1: .94, rin: .4, rout: .9, s0: .2, s1: .34, fl: .6, h0: .9, hd: .2, skirt: 0, limbs: 4, cap: .3, lean: .08 }, lo),
     scrub: lo => broad({ w: 1.1, r0: .08, r1: .05, th: .32, bark: '#4E4236', roots: 3, n: 14, f0: .32, f1: .74, rin: .4, rout: .95, s0: .2, s1: .32, fl: .5, h0: .76, hd: .22, skirt: 4, limbs: 4, cap: 0, lean: .32 }, lo),
     buckthorn: lo => broad({ w: .8, r0: .045, r1: .025, th: .4, bark: '#6A5E50', roots: 2, n: 12, f0: .34, f1: .8, rin: .35, rout: .95, s0: .16, s1: .26, fl: .62, h0: .88, hd: .22, skirt: 3, limbs: 3, cap: 0, lean: .2 }, lo),
     scots: lo => pads({ n: 14, lean: 0 }, lo),

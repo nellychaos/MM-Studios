@@ -392,3 +392,38 @@ OSM-traced routings of The Lakes Golf Club holes 10–18, with unique Sydney nam
 ### Engine and presentation
 
 `decor.js` gains `augusta` and `lakes` themes (ground, sand, water, flowers, tree kits). `wildlife.js` has a `lakes` branch (heron, waders, gulls); Augusta uses the parkland default. `world.js` adds a `park` sky mood for the Georgia horizon; no other engine change. Older holes and every pool before `REAL_FROM` are untouched.
+
+## v10b: the fidelity pass, real USGS relief and signature landmarks (2026-12-02)
+
+Both courses are still before `REAL_FROM` (Monday 2026-12-07), so au1–au9 and lk1–lk9 were refined in place (no new ids, no ranked board has played them).
+
+### Augusta: USGS 3DEP 1 m bare-earth elevation (EPQS)
+
+Every Augusta long section is now sampled from the USGS 3D Elevation Program 1 m DEM through the Elevation Point Query Service (`epqs.nationalmap.gov/v1/json`, 2026-12-02). Seven points on each OSM hole line (way ids 855188624 … 856563268 in course way 871993734) at 0, 15, 30, 50, 70, 85 and 100 % from tee to pin, and four points 13 m from each pin (front, back, left and right of the line of approach). Each profile keeps the real grade: heights are scaled by the same factor as the hole's length (Scout length / real length), then written as a `lift` `profile` (`k: .6`) at the matching stations. Green `tilt` is the real fall of the green surrounds in the hole's frame at 11 % strength (capped at 0.6 %), so the direction and the relative strength match the real green while the fast greens stay puttable.
+
+| Id | Real hole | Tee (m) | Green (m) | Tee to green | Notable point | Scale | Scout tee to green | Green fall (real, front→back / left→right over 26 m) | `tilt` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| au1 | 10 Camellia | 97.08 | 66.24 | **−30.8 m** | steady fall all the way | .817 | −25.2 m | +0.46 / +1.08 (falls to the front left) | [.0034, .0036] |
+| au2 | 11 White Dogwood | 69.58 | 50.77 | **−18.8 m** | a small rise at 50 % (61.4) | .818 | −15.4 m | +0.58 / +0.55 | [.0029, .0017] |
+| au3 | 12 Golden Bell | 53.72 | 50.66 | **−3.1 m** | Rae's Creek low point 48.97 at 85 % | 1.037 | −3.2 m | +1.10 / +0.03 (falls straight toward the creek) | [0, .0047] |
+| au4 | 13 Azalea | 58.25 | 58.68 | **+0.4 m** | down to 50.54 at 30 % (the creek off the tee), then up 8 m | .950 | +0.4 m | +1.06 / −0.01 | [−.004, .0021] |
+| au5 | 14 Chinese Fir | 60.02 | 69.28 | **+9.3 m** | climbs all the way | .873 | +8.1 m | +0.94 / −1.19 (falls hard to the right) | [−.005, .0013] |
+| au6 | 15 Firethorn | 63.85 | 65.27 | **+1.4 m** | crest 73.56 at 50 %, then 8.3 m down to the pond | .953 | +1.4 m | +0.88 / +0.73 | [.0031, .0037] |
+| au7 | 16 Redbud | 63.32 | 64.48 | **+1.2 m** | the pond in a flat hollow (62.9) | .987 | +1.1 m | +1.09 / +1.42 (falls right to left, to the pond) | [.0049, .0038] |
+| au8 | 17 Nandina | 66.97 | 76.51 | **+9.5 m** | flat to 30 %, then climbs | .861 | +8.2 m | +0.08 / −0.22 (nearly flat) | [−.001, .002] |
+| au9 | 18 Holly | 73.71 | 92.04 | **+18.3 m** | dips to 72.59 at 30 %, then 19.5 m up the hill | .850 | +15.6 m | +1.01 / +0.12 | [.0028, .0033] |
+
+The raw samples (with their coordinates) are in `audit/augusta-usgs-1m.json`. Other lift changes: a 3 % `cant` falling left on Camellia's landing and along Azalea's fairway toward the creek; Azalea's creek and its green tributary now run in their own bed (`level: 'bed'`) because the ground rises 8 m along them; Firethorn's pond level follows the new hollow (2 m); Holly's green sits on a `shelf` cut into the hill.
+
+### The Lakes: sharper waterfront and sandbelt relief
+
+No public 1 m DEM query exists for Sydney, so The Lakes stays hand-authored, now with more shape: green shelves above the water on lk2 (0.9 m), lk5 (1.2 m), lk6 (0.7 m), lk8 (1.0 m) and lk9 (1.1 m), lifted tees over the water on lk8 and lk9, sandbelt mounds round the green bunkers on lk1 and lk4, dune mounds framing the drives on lk2, lk3, lk5 and lk7, and stronger rumple (0.32–0.40 m) on every hole.
+
+### Signature props and flora (decor.js, presentation only)
+
+- **Stone arch footbridges** (`spec.bridges: { x, y, a, len, name }`): fieldstone side walls cut by a segmental arch rising into low parapets, a lighter voussoir ring on each face, coping, a paved deck with a slight hump and a pier footing at each end, all merged into the hole's one bridges-and-fences mesh. **Hogan Bridge** over Rae's Creek on au3 (Golden Bell; the cart path now crosses on the left, as the real walk to the 12th green does), **Nelson Bridge** over the creek beside the au4 tee and **Sarazen Bridge** over the left end of the au6 pond. The wooden path bridge stands aside where a stone bridge is placed. The wooden path bridges also now line up with diagonal paths (their rotation was mirrored).
+- **Flowering shrub banks** (`spec.blooms: { x, y, r, n, c }`, theme `blooms`): `bushGeo` takes a bloom colour. Augusta: azalea magenta, pink, white and purple, camellia red, behind the au3 green and along its creek banks, lining the au4 dogleg and creek, at the au1 tee and green, behind au2, au6 and au7. The Lakes: bottlebrush red and wattle gold on the banks of lk2, lk5, lk6, lk8 and lk9. Under 1.15 m and never on a fairway, green, fringe, tee, sand, path or water. Their own random stream, so no other hole's decor moves.
+- **Trees per course**: `treeStyle` now gives Augusta and The Lakes their own species. The Lakes have two new species, **paperbark** (melaleuca: cream papery bark, an open weeping crown) and **gum** (eucalypt: pale smooth bark, a high open crown), with silvery grey-green leaf tones. Augusta draws tall pines with oak, beech and birch.
+- **Wetland reeds** (theme `reeds`, `reedC`): The Lakes' water edges get denser, taller and broader reed and rush clumps in sedge green and straw.
+
+Each new prop type is one instanced or merged mesh per hole (about four extra draw calls on an Augusta hole, two on a Lakes hole).
