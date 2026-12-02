@@ -302,8 +302,8 @@ function placeTarget(px, py) { const rc = new THREE.Raycaster(); rc.setFromCamer
 function sweetP() { if (!G.st) return null; const h = H(), b = G.st.ball, cid = G.club, L = lie(), w = (G.windInfo || { v: [0, 0] }).v, key = [cid, b, G.aim, G.target, L].join('|');
   if (G.sweet && G.sweet.key === key) return G.sweet; let lo = .02, hi = 1, want, meas;
   if (cid === 'P') { const d = Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]), hc = Object.create(h); hc.cup = [1e6, 1e6]; want = d + .25; const pm = Math.max(8, Math.min(32, d * 2 + 4));
-    meas = p => { const r = SIM.shoot(hc, b, G.aim, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie: L }); return Math.hypot(r.end[0] - b[0], r.end[1] - b[1]); }; }
-  else { want = G.target || 100; meas = p => SIM.shoot(h, b, G.aim, cid, p, 0, 0, w, { lie: L, calm: true, lieV: RU.liesV(G.R) }).carry || 0; }
+    meas = p => { const r = SIM.shoot(hc, b, G.aim, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie: L, ballV: RU.ballV(G.R) }); return Math.hypot(r.end[0] - b[0], r.end[1] - b[1]); }; }
+  else { want = G.target || 100; meas = p => SIM.shoot(h, b, G.aim, cid, p, 0, 0, w, { lie: L, calm: true, lieV: RU.liesV(G.R), ballV: RU.ballV(G.R) }).carry || 0; }
   try { if (meas(hi) < want) lo = hi; else for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (meas(m) < want) lo = m; else hi = m; } } catch (e) { return null; }
   const S = SIM.SURF[L] || {}, wm = Math.hypot(w[0], w[1]) * 2.237, al = Math.max(.25, Math.min(1, 1 - (S.acc || 0) / 6 - wm / 40)) * .32;
   return G.sweet = { key, p: (lo + hi) / 2, alpha: al }; }
@@ -437,7 +437,7 @@ function readExtras(h, mesh, on, S) { const g0 = h.green, cup = h.cup;
 // the putt numbers, from the live sim on the real green (cup removed so the roll is measured through it), cached per ball position
 function readInfo() { const h = GR.h, b = G.st.ball, c = h.cup, key = [h.id, b, G.club].join('|'); if (GR.key === key) return GR.info; GR.key = key; GR.info = null;
   try { const d = Math.hypot(c[0] - b[0], c[1] - b[1]); if (d < .4 || G.club !== 'P') return null; const pm = RU.puttMax(d), L = lie(), aim = Math.atan2(c[0] - b[0], c[1] - b[1]) * 180 / Math.PI, ux = (c[0] - b[0]) / d, uy = (c[1] - b[1]) / d;
-    const hc = Object.create(h); hc.cup = [1e6, 1e6]; const run = p => { const r = SIM.shoot(hc, b, aim, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie: L }), e = r.end, ex = e[0] - b[0], ey = e[1] - b[1]; return { along: ex * ux + ey * uy, side: ex * uy - ey * ux }; };
+    const hc = Object.create(h); hc.cup = [1e6, 1e6]; const run = p => { const r = SIM.shoot(hc, b, aim, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie: L, ballV: RU.ballV(G.R) }), e = r.end, ex = e[0] - b[0], ey = e[1] - b[1]; return { along: ex * ux + ey * uy, side: ex * uy - ey * ux }; };
     let lo = .02, hi = 1; if (run(hi).along < d) return GR.info = { d, dz: h.h(c[0], c[1]) - h.h(b[0], b[1]), plays: null, side: 0 };
     for (let k = 0; k < 16; k++) { const m = (lo + hi) / 2; if (run(m).along < d) lo = m; else hi = m; } const p = (lo + hi) / 2, end = run(p);
     const T = guideTable(), flat = gdD(T, p);   // same flat table as the drag ring, so 'plays' matches the ring's number at that strike
@@ -493,7 +493,7 @@ function mzPredict() { // landing spot and rollout or check for the selected clu
   if (mzLand.parent !== world.scene) { world.scene.add(mzLand, mzRoll); G.mz.key = null; } /* the world (and its scene) is rebuilt when a round's day differs from today's */
   const key = [G.club, G.aim, G.target, G.st.ball, JSON.stringify(pad.get()), Math.round(G.mz.k * 4)].join('|'); if (G.mz.key === key) return; G.mz.key = key;
   const sw = sweetP(), h = H(); if (!sw) return; const sp = pad.get() || {}, b = G.st.ball; let r;
-  try { r = G.club === 'P' ? SIM.shoot(h, b, G.aim, 'P', sw.p, 0, 0, [0, 0], { puttMax: Math.max(8, Math.min(32, 2 * Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) + 4)), lie: lie() }) : SIM.shoot(h, b, G.aim, G.club, sw.p, sp.sx || 0, sp.sy || 0, [0, 0], { lie: lie(), calm: true, lieV: RU.liesV(G.R) }); } catch (e) { return; }
+  try { r = G.club === 'P' ? SIM.shoot(h, b, G.aim, 'P', sw.p, 0, 0, [0, 0], { puttMax: Math.max(8, Math.min(32, 2 * Math.hypot(h.cup[0] - b[0], h.cup[1] - b[1]) + 4)), lie: lie(), ballV: RU.ballV(G.R) }) : SIM.shoot(h, b, G.aim, G.club, sw.p, sp.sx || 0, sp.sy || 0, [0, 0], { lie: lie(), calm: true, lieV: RU.liesV(G.R), ballV: RU.ballV(G.R) }); } catch (e) { return; }
   const L0 = (r.landings && r.landings[0]) || (G.club === 'P' ? b : null), E = r.end; if (!L0 || !E) return;
   const sc = Math.max(.5, cam.position.distanceTo(W(L0[0], L0[1], h.h(L0[0], L0[1]))) / 80); mzLand.position.copy(W(L0[0], L0[1], h.h(L0[0], L0[1]) + .12)); mzLand.scale.setScalar(sc); mzLand.visible = true;
   const roll = [], n = 24; for (let k = 0; k <= n; k++) { const x = L0[0] + (E[0] - L0[0]) * k / n, y = L0[1] + (E[1] - L0[1]) * k / n; roll.push([x, y, h.h(x, y)]); }

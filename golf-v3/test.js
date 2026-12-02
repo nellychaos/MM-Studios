@@ -404,4 +404,19 @@ T('worker hole data', () => { const fresh = () => { for (const k of Object.keys(
     const [X0, X1, Y0, Y1] = Ha.bounds, g = Ha.green; for (let i = 0; i < 120; i++) { const x = X0 + (X1 - X0) * ((i * .618) % 1), y = Y0 + (Y1 - Y0) * ((i * .377) % 1); d = Math.max(d, Math.abs(Ha.h(x, y) - Hb.h(x, y))); if (Ha.surf(x, y) !== Hb.surf(x, y)) bad++;
       const gx = g.x + (i % 12 - 6) * .7, gy = g.y + (Math.floor(i / 12) - 5) * .9; d = Math.max(d, Math.abs(Ha.h(gx, gy) - Hb.h(gx, gy))); } }
   ok(d === 0 && bad === 0, `the worker's pins and contour scale give the same holes (height diff ${d}, ${bad} cup or surface differences, ${A.SPECS.length * A.PIN_KEYS.length} pinned holes)`); });
+// v11 ball version 2 (Nelson 2026-12-02, BALL.md): no skipping pop-ups or micro-hops on landing, no runaway downhill rolls off the green.
+// Versioned by day like the lie: ranked days before BALL_FROM replay version 1 exactly
+T('v11 ball: bounce and roll', () => { const S = require('./sim.js');
+  const mk = (surf, sl = 0) => ({ h: (x, y) => -sl * y, surf: () => surf, treesNear: () => [], inBounds: () => true, inCup: () => false, normal: () => { const l = Math.hypot(1, sl); return [0, sl / l, 1 / l]; }, grad: () => [0, -sl], cup: [0, 1e9] });
+  const go = (H, c, p, v, lie = 'fairway') => S.shoot(H, [0, 0], 0, c, p, 0, 0, [0, 0], { still: true, lie, ballV: v });
+  const hop = (H, r) => { const L = r.landings, T = r.trace; if (L.length < 2) return 0; let m = 0, i = T.findIndex(q => q[1] >= L[0][1] - .05); for (i++; i > 0 && i < T.length; i++) m = Math.max(m, T[i][2] - H.h(T[i][0], T[i][1])); return m; };
+  ok(RU.ballV(RU.round('2026-12-06', 'daily')) === 1 && RU.ballV(RU.round(RU.BALL_FROM, 'daily')) === 2 && RU.ballV(RU.round(RU.BALL_FROM, 'weekend')) === 2, `the ball changes on ${RU.BALL_FROM}, not on an earlier ranked day`);
+  ok(RU.ballV({ ...RU.round('2026-12-01', 'daily'), mode: 'practice' }) === 2 && RU.ballV({ ...RU.round('2026-12-01', 'daily'), mode: 'course' }) === 2, 'the Range and Free play play ball version 2');
+  const G = mk('green'), F = mk('fairway');
+  for (const [c, mx] of [['PW', .45], ['9i', .55], ['7i', .7], ['SW', .45]]) { const a = hop(G, go(G, c, 1, 2)), b = hop(G, go(G, c, 1, 1)); ok(a < mx && a < b * .7, `${c} into a green: the hop is ${a.toFixed(2)} m (was ${b.toFixed(2)} m), under ${mx} m`); }
+  { const r = go(F, 'D', 1, 2, 'tee'), h = hop(F, r), h1 = hop(F, go(F, 'D', 1, 1, 'tee')); ok(h < 2 && h < h1 * .8, `a drive's first hop on the fairway is ${h.toFixed(2)} m (was ${h1.toFixed(2)} m)`); }
+  for (const c of ['7i', 'PW', 'SW']) { const a = go(F, c, 1, 2).landings.length, b = go(F, c, 1, 1).landings.length; ok(a <= 2, `${c} on a fairway: one hop then it rolls (${a} landings; version 1: ${b})`); }
+  { const D = mk('fairway', .1), r2 = go(D, 'SW', .35, 2), r1 = go(D, 'SW', .35, 1); ok(r2.end[1] - r2.carry < (r1.end[1] - r1.carry) * .97, `downhill 10 % fairway run-out: ${(r2.end[1] - r2.carry).toFixed(1)} m (version 1: ${(r1.end[1] - r1.carry).toFixed(1)} m)`); }
+  { const P = mk('green', .02), a = S.shoot(P, [0, 0], 0, 'P', .6, 0, 0, [0, 0], { puttMax: 12, ballV: 2 }).end, b = S.shoot(P, [0, 0], 0, 'P', .6, 0, 0, [0, 0], { puttMax: 12, ballV: 1 }).end; ok(a[0] === b[0] && a[1] === b[1], 'putts on the green roll exactly as before'); }
+  { const H = HO.hole('au1'); let d = 0; for (const c of ['D', '7i', 'PW', 'SW']) { const a = go(H, c, .9, 2), b = go(H, c, .9, 2); d += Math.abs(a.end[0] - b.end[0]) + Math.abs(a.end[1] - b.end[1]); } ok(d === 0, 'ball version 2 is deterministic'); } });
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

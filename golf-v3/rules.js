@@ -56,12 +56,12 @@
   const LEVEL_IDS = Object.keys(LEVELS), levelOf = R => (R && LEVELS[R.level]) || null;
   const atan2d = (y, x) => (x > 0 ? matan(y / x) : x < 0 ? matan(y / x) + (y >= 0 ? PI : -PI) : y > 0 ? PI / 2 : y < 0 ? -PI / 2 : 0) * 180 / PI; // the sim's own arctangent
   // the help of a level for one stroke: the stroke as the sim takes it (the log keeps what the player did)
-  function assisted(L, H, b, club, e, d, lie) {
+  function assisted(L, H, b, club, e, d, lie, ballVer) {
     if (!L || !e.c) return e;
     if (club !== 'P' && L.aim && e.tx != null) { const tb = atan2d(e.tx / 10 - b[0], e.ty / 10 - b[1]), a = e.a / 100, off = ((a - tb) % 360 + 540) % 360 - 180, m = off < 0 ? -off : off;
       if (m < L.aim.win) return { ...e, a: Math.round(((a - off * L.aim.pull * (1 - m / L.aim.win)) % 360 + 360) % 360 * 100) }; return e; }
     if (club === 'P' && L.putt) { const P = L.putt, x = { ...e, path: Math.round((e.path || 0) * (1 - P.steady)), wob: Math.round((e.wob || 0) * (1 - P.steady)) }, pm = puttMax(d), want = d + .3, nP = flagOut(d, 'P');
-      const roll = (a, p) => SIM.shoot(H, b, a, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie, calm: true, noPin: nP }), far = (q, c) => Math.sqrt((q[0] - c[0]) * (q[0] - c[0]) + (q[1] - c[1]) * (q[1] - c[1]));
+      const roll = (a, p) => SIM.shoot(H, b, a, 'P', p, 0, 0, [0, 0], { puttMax: pm, lie, calm: true, noPin: nP, ballV: ballVer }), far = (q, c) => Math.sqrt((q[0] - c[0]) * (q[0] - c[0]) + (q[1] - c[1]) * (q[1] - c[1]));
       const a = e.a / 100; let lo = .02, hi = 1; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (far(roll(a, m).end, b) < want) lo = m; else hi = m; }
       const ref = (lo + hi) / 2, p = e.p / 1000, dr = p / ref - 1, m = dr < 0 ? -dr : dr;
       if (m < P.win) x.p = Math.round((p + (ref - p) * P.pull * (1 - m / P.win)) * 1000);
@@ -136,6 +136,11 @@
   // Versioned like the drops: a ranked Daily or Weekend before LIES_FROM keeps the old lie (version 1), so its replay is unchanged; Free
   // play and the Range always play the new lie. LIES_FROM must be a future Monday on or after the day this ships (VENUE-AUDIT.md)
   const LIES_FROM = '2026-11-23';
+  // the ball version (BALL.md, sim.js penCR/SETTLE/SLOPE_K; Nelson 2026-12-02): 2 = the bounce and roll fix (no skipping hops, no runaway downhill
+  // rolls off the green). Versioned like the lie: a ranked Daily or Weekend before BALL_FROM (the first Monday after it ships) keeps ball version 1,
+  // so its replay is unchanged; Free play and the Range play version 2 at once. R.ballV: the tools and tests only (the server builds R from the key)
+  const BALL_FROM = '2026-12-07';
+  const ballV = R => R && R.ballV ? R.ballV : (R && (R.mode === 'daily' || R.mode === 'weekend') && String(R.key) < BALL_FROM) ? 1 : 2;
   const liesV = R => R && R.liesV ? R.liesV : (R && (R.mode === 'daily' || R.mode === 'weekend') && String(R.key) < LIES_FROM) ? 1 : 2; // R.liesV: the tools and tests only (the server builds R from the key)
   // the lie in plain words for the HUD (game.js hud; LIES.md): { kind, lie, slope }. lie: the lie kind and its effect ('' for a clean lie on
   // good grass); slope: the strongest slope effect at the ball for this aim ('' under SLOPE_SHOW). Lie version 2 only (version 1 rounds
@@ -152,10 +157,10 @@
   function stroke(R, holeId, st, e0) {
     const H = HO.hole(holeId), lie = H.surf(st.ball[0], st.ball[1]), d = Math.hypot(H.cup[0] - st.ball[0], H.cup[1] - st.ball[1]);
     let club = e0.club; if (!SIM.CLUBS.some(c => c.id === club) || !SIM.allowed(club, lie)) club = SIM.suggest(d, lie);
-    const w = windFor(R, holeId, st.strokes), e = assisted(levelOf(R), H, st.ball, club, e0, d, lie), lv = liesV(R); let res, sk = null;
+    const w = windFor(R, holeId, st.strokes), bv = ballV(R), e = assisted(levelOf(R), H, st.ball, club, e0, d, lie, bv), lv = liesV(R); let res, sk = null;
     if (e.c) { sk = SW.resolve({ ...e, c: club === 'P' ? 'push' : e.c }, slopeAt(H, st.ball, e.a / 100, lv)); // new controls: gesture integers + the lie -> the strike
-      res = SIM.shoot(H, st.ball, e.a / 100, club, sk.p, club === 'P' ? 0 : sk.sx, club === 'P' ? 0 : sk.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, acc: sk.acc, strike: sk, noPin: flagOut(d, club), set: e.set, up: e.up, lieV: lv }); res.swing = sk; }
-    else res = SIM.shoot(H, st.ball, e.a / 100, club, e.p / 1000, e.sx, e.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, noPin: flagOut(d, club), set: e.set, up: e.up, lieV: lv });
+      res = SIM.shoot(H, st.ball, e.a / 100, club, sk.p, club === 'P' ? 0 : sk.sx, club === 'P' ? 0 : sk.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, acc: sk.acc, strike: sk, noPin: flagOut(d, club), set: e.set, up: e.up, lieV: lv, ballV: bv }); res.swing = sk; }
+    else res = SIM.shoot(H, st.ball, e.a / 100, club, e.p / 1000, e.sx, e.sy, w.v, { puttMax: puttMax(d), ms: e.ms, lie, noPin: flagOut(d, club), set: e.set, up: e.up, lieV: lv, ballV: bv });
     // landing target precision (decimetres in the log): the first bounce, or where it stopped / went in
     if (e !== e0) res.assist = { a: e.a, p: e.p }; // what the level changed (game.js may show it)
     if (e.tx != null && club !== 'P' && !res.ob) { const L0 = res.landings[0] || res.drop || res.end; res.miss = Math.round(Math.hypot(L0[0] - e.tx / 10, L0[1] - e.ty / 10) * 10) / 10; }
@@ -192,6 +197,6 @@
     const [key, mode, name, L, level] = JSON.parse(s); return { key, mode, name, level: LEVELS[level] ? level : undefined, inputs: L.map(([hole, a, p, sx, sy, club, ms, c, path, wob, tx, ty, set], i) => { const e = { tick: i, hole, type: 'stroke', a, p, sx, sy, club, ms };
       if (c != null) { e.c = SW.KINDS[c]; e.path = path; e.wob = wob; if (tx != null) { e.tx = tx; e.ty = ty; } if (set) e.set = set; } return e; }) }; } catch (e) { return null; } }
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const API = { LEVELS, LEVEL_IDS, levelOf, assisted, hash, rng, skyFor, round, windFor, stroke, slopeAt, start, recordFrom, puttMax, flagOut, FLAG_OUT, pack, unpack, dayKey, DROPS_FROM, DROP, DROP_SURF, dropsV, dropCheck, dropAt, unplayable, LIES_FROM, liesV, lieInfo, LIE_WORDS };
+  const API = { LEVELS, LEVEL_IDS, levelOf, assisted, hash, rng, skyFor, round, windFor, stroke, slopeAt, start, recordFrom, puttMax, flagOut, FLAG_OUT, pack, unpack, dayKey, DROPS_FROM, DROP, DROP_SURF, dropsV, dropCheck, dropAt, unplayable, LIES_FROM, liesV, lieInfo, LIE_WORDS, BALL_FROM, ballV };
   if (node) module.exports = API; else root.GolfRules = API;
 })(typeof window !== 'undefined' ? window : globalThis);

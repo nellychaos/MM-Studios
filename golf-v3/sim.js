@@ -65,6 +65,17 @@
   // flight model: drag and lift from spin ratio S = r w / v (fitted to the table, see CLUBS.md)
   const AK = .01909, RBALL = .02134, AP = [.2161, .189, 3.0478, 6.4726, .0907, .1961];
   const G = 9.81, DT = 1 / 120;
+  // Ball version 2 (rules.js ballV, BALL.md; Nelson 2026-12-02: "the ball skips or over-rolls on some courses"). Version 1 is kept, bit for bit,
+  // for the replays of ranked days before BALL_FROM. Three changes, all on landing and roll:
+  // penCR: restitution falls with impact speed as Penner measured on turf (e = .51 - .0375 v + .000903 v^2 up to 20 m/s, then .12), scaled
+  //   so a green (cr .26) is Penner's green. v1 kept ~.75 of cr at full speed, so an iron or wedge into a green popped up 0.6-1 m and a drive 2.5 m.
+  // SETTLE: a bounce that leaves the ground slower than this (m/s, along the ground normal: a hop under ~20 cm) is a roll, not another hop.
+  //   v1 tested only the restitution part of the rebound, so a ball with a shallow, skidding bounce made a third 10-15 cm micro-hop.
+  // SLOPE_K: the slope's pull on a rolling ball off the green is 5/7 g (a rolling sphere), not .9 g, so long downhill fairway and fringe runs
+  //   stop where they should. The green keeps .9 (its stimp, break and pin-hold rule are tuned on it: v5).
+  // FW_DIE: the fairway takes the first skid out of a landing ball, as the green (.62) and fringe (.75) already do: a drive releases ~14 m
+  //   after its hops on a flat fairway (v1 ~18 m; ~26 m from first bounce to rest, LPGA TrackMan ~25 m), links-firm fairways still run ~4 m further.
+  const penCR = v => (v <= 20 ? .51 - .0375 * v + .000903 * v * v : .12) / .26, SETTLE = 2, SLOPE_K = [.9, 5 / 7], FW_DIE = .85;
   // Surfaces. Landing (v3i): cr restitution, fr turf friction, soft how deep the ball craters (Penner). Roll: mu rolling resistance x g.
   // v5: green die .62 / fringe .75 = the first metre of skid after landing on soft, receptive turf (pitches released ~3x too far).
   // Older fields kept for the HUD and other code: e bounce, keep (speed kept on a bounce), mu (rolling resistance x g), grab (how much backspin bites).
@@ -188,9 +199,9 @@
     let x = ball[0], y = ball[1], z = hole.h(x, y) + .03;
     if (club.id === 'P') { const mu = greenMu(hole), d0 = p * p * (o.puttMax || 12); out.carry = 0; // push speed = ball speed, so pace is a distance squared
       const pl = putter(o.strike, o.still || o.calm, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1], modsFor(o.set, o.up)); out.launch = pl; const pa = rad(90 - aimDeg - pl.dir);
-      return roll(hole, x, y, mcos(pa), msin(pa), puttV(d0, mu) * pl.k, out); } // putt power = roll distance on a flat green
+      out.bv = o.ballV === 1 ? 1 : 2; return roll(hole, x, y, mcos(pa), msin(pa), puttV(d0, mu) * pl.k, out); } // putt power = roll distance on a flat green
     const L = SURF[lie] || SURF.rough, flush = !!(o.still || o.calm), lv = o.lieV === 2 ? 2 : 1, lk = lieKind(lie, ball, lv), Ln = strike(club, p, sx, sy, lie, o.strike, aimDeg * 7 + p * 13 + ball[0] * 3 + ball[1] + sx * 5 + sy * 11, flush, lk, modsFor(o.set, o.up), lv); out.lieKind = lk; // o.lieV: rules.js liesV (1 when absent: the old lie)
-    out.launch = Ln;
+    out.launch = Ln; const bv = out.bv = o.ballV === 1 ? 1 : 2; // o.ballV: the ball version (rules.js ballV); 2 unless told 1
     let spread = 0; if (!flush) { const K = lv === 2 && LIES[lk], acc = (L.acc || 0) + (o.ms && o.ms < 140 ? 2 : 0) + (o.acc || 0) * (o.strike ? .4 : 1) + (K && !(K.wedge === 0 && WEDGE[club.id]) ? K.acc : 0); spread = (u01(aimDeg, p, sx * 7 + sy, ball[0] * 3 + ball[1]) * 2 - 1) * acc; }
     const a = rad(aimDeg + Ln.dir + spread), lr = rad(Ln.la), ca = mcos(lr);
     let vx = msin(a) * ca * Ln.v, vy = mcos(a) * ca * Ln.v, vz = msin(lr) * Ln.v, wsp = Ln.rpm * PI / 30, tilt = Ln.tilt, spin = Ln.rpm / 10000;
@@ -236,14 +247,14 @@
         ux = ux * ct - hx * stc; uy = uy * ct - hy * stc; uz = uz * ct; { const ul = Math.sqrt(ux * ux + uy * uy + uz * uz); ux /= ul; uy /= ul; uz /= ul; }
         if (face && vx * ux + vy * uy + vz * uz >= 0) { ux = nn[0]; uy = nn[1]; uz = nn[2]; } // into a face: the softened plane would face away from it
         const vn = vx * ux + vy * uy + vz * uz, tx0 = vx - vn * ux, ty0 = vy - vn * uy, tz0 = vz - vn * uz, vt = Math.sqrt(tx0 * tx0 + ty0 * ty0 + tz0 * tz0) || 1e-9;
-        const ex = tx0 / vt, ey = ty0 / vt, ez = tz0 / vt, cr = (S.cr == null ? .3 : S.cr) * (1 - Math.min(.5, -vn / 60));
+        const ex = tx0 / vt, ey = ty0 / vt, ez = tz0 / vt, cr = (S.cr == null ? .3 : S.cr) * (bv === 2 ? penCR(vtot) : 1 - Math.min(.5, -vn / 60));
         const wb = wsp * mcos(rad(tilt)), slip = vt + RBALL * wb, J = Math.min((S.fr == null ? .5 : S.fr) * (1 + cr) * -vn, slip * 2 / 7);
         const vt2 = vt - J, wb2 = wb - 2.5 * J / RBALL, vn2 = -cr * vn;
         vx = ex * vt2 + ux * vn2; vy = ey * vt2 + uy * vn2; vz = ez * vt2 + uz * vn2; z = g + .01; wsp = wb2; tilt = 0; spin = wb2 * 30 / PI / 10000;
         if (bounces === 1) out.check = vt2 < 0 ? 'back' : vt2 < vt * .35 ? 'check' : '';
-        if (vn2 < 1.1 || bounces >= (S.hops == null ? 1 : S.hops) + 1 || s === 'fescue' || s === 'pot' || s === 'bunker') { trace.push([x, y, g, t]); out.carry = carry; out.apex = apex;
+        if (vn2 < 1.1 || (bv === 2 && vx * nn[0] + vy * nn[1] + vz * nn[2] < SETTLE) || bounces >= (S.hops == null ? 1 : S.hops) + 1 || s === 'fescue' || s === 'pot' || s === 'bunker') { trace.push([x, y, g, t]); out.carry = carry; out.apex = apex;
           // settle: any slip left is taken out by the turf; the ball then rolls at (5/7 v - 2/7 r w) along its line, backwards if negative
-          const hv = Math.sqrt(vx * vx + vy * vy) || 1e-9, along = vx * ex + vy * ey, vr = (5 * along - 2 * RBALL * wb2) / 7, sg = vr < 0 ? -1 : 1, die = S.die || 1;
+          const hv = Math.sqrt(vx * vx + vy * vy) || 1e-9, along = vx * ex + vy * ey, vr = (5 * along - 2 * RBALL * wb2) / 7, sg = vr < 0 ? -1 : 1, die = bv === 2 && s === 'fairway' ? FW_DIE : S.die || 1;
           const dx = ex, dy = ey, dl = Math.sqrt(dx * dx + dy * dy) || 1e-9;
           return roll(hole, x, y, dx / dl * sg, dy / dl * sg, Math.abs(vr) * die * (hv > 0 ? 1 : 1), out); }
       }
@@ -288,7 +299,7 @@
       const sp = Math.sqrt(vx * vx + vy * vy);
       const S = SURF[s] || SURF.rough, gr = hole.grad(x, y);
       const mu0 = s === 'green' ? gm : s === 'fairway' && hole.spec && hole.spec.firm ? S.mu * hole.spec.firm : S.mu; // v8: firm links fairways run (spec.firm, Saltmarsh v2 only)
-      let ax = -G * gr[0] * .9, ay = -G * gr[1] * .9;
+      const sk = s === 'green' ? .9 : SLOPE_K[out.bv === 2 ? 1 : 0]; let ax = -G * gr[0] * sk, ay = -G * gr[1] * sk;
       if (s === 'green') { ax += grain[0] * .12; ay += grain[1] * .12; } // grain: the ball drifts with the grass
       // rolling friction; on the green it rises as the ball dies (v5), except where the slope beats static friction (the ball must still run off a steep pin spot)
       const mu = s === 'green' && ax * ax + ay * ay <= (mu0 * G * 1.2) ** 2 ? mu0 * dyingK(sp) : mu0;
