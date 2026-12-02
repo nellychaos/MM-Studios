@@ -184,10 +184,11 @@
     const k = 1 - .0007 * (1 - .5 * ((M && M.forg) || 0)) * ix * ix + (.012 + bad * .04) * n(3);                                                       // off-centre: less pace, plus pace scatter
     return { dir: face * .9 + path * .1, k: Math.max(.7, k), face, path, ix, iz: 0, out: Math.abs(ix) > 8 ? (ix > 0 ? 'toe' : 'heel') : bad > .2 ? 'shaky' : 'pure', v: 0, la: 0, rpm: 0, tilt: 0, smash: k, cs: 0 }; }
   // ball flight: drag + Magnus lift about a tilted spin axis, wind as relative air. Returns nothing; steps the state in place.
+  let aT = NaN, aC = 1, aS = 0; // swing-engine-perf: aero's last tilt and its cos and sin (the tilt holds for a whole flight between bounces)
   function aero(c, s, w, vx, vy, vz, wspin, tilt, acc) {
     const rx = vx - w[0], ry = vy - w[1], rz = vz, sp = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1e-6, h = Math.sqrt(rx * rx + ry * ry) || 1e-6, S = RBALL * Math.max(0, wspin) / sp;
     const cd = (AP[0] + AP[1] * S + AP[5] * Math.max(0, 1 - sp / 50)) * (c.kd || 1), cl = AP[2] * S / (1 + AP[3] * S) * (c.kl || 1);
-    const ct = mcos(rad(tilt)), st = msin(rad(tilt)), axx = ry / h * ct, axy = -rx / h * ct, axz = st;
+    if (!Object.is(tilt, aT)) { aT = tilt; aC = mcos(rad(tilt)); aS = msin(rad(tilt)); } const ct = aC, st = aS, axx = ry / h * ct, axy = -rx / h * ct, axz = st;
     let lx = axy * rz - axz * ry, ly = axz * rx - axx * rz, lz = axx * ry - axy * rx; const ll = Math.sqrt(lx * lx + ly * ly + lz * lz) || 1e-6;
     const kd = AK * cd * sp, kl = AK * cl * sp * sp / ll;
     acc[0] = -kd * rx + kl * lx; acc[1] = -kd * ry + kl * ly; acc[2] = -G - kd * rz + kl * lz; }
@@ -205,9 +206,9 @@
     let spread = 0; if (!flush) { const K = lv === 2 && LIES[lk], acc = (L.acc || 0) + (o.ms && o.ms < 140 ? 2 : 0) + (o.acc || 0) * (o.strike ? .4 : 1) + (K && !(K.wedge === 0 && WEDGE[club.id]) ? K.acc : 0); spread = (u01(aimDeg, p, sx * 7 + sy, ball[0] * 3 + ball[1]) * 2 - 1) * acc; }
     const a = rad(aimDeg + Ln.dir + spread), lr = rad(Ln.la), ca = mcos(lr);
     let vx = msin(a) * ca * Ln.v, vy = mcos(a) * ca * Ln.v, vz = msin(lr) * Ln.v, wsp = Ln.rpm * PI / 30, tilt = Ln.tilt, spin = Ln.rpm / 10000;
-    const wsa = msin(rad(aimDeg)), wca = mcos(rad(aimDeg)); let lastTree = null, inTree = [], lastDry = [x, y], t = 0, n = 0, bounces = 0, carry = null, apex = 0; const A = [0, 0, 0];
+    const wsa = msin(rad(aimDeg)), wca = mcos(rad(aimDeg)); let lastTree = null, inTree = [], lastDry = [x, y], t = 0, n = 0, bounces = 0, carry = null, apex = 0; const A = [0, 0, 0], w = [0, 0], wga = WA[club.id] || 1;
     while (t < 20) {
-      t += DT; n++; const g0 = hole.h(x, y), w = o.still ? [0, 0] : windSplit(windAt(wind, z - g0), club, wsa, wca);
+      t += DT; n++; const g0 = hole.h(x, y); if (o.still) { w[0] = 0; w[1] = 0; } else { const k = .45 + .55 * Math.min(1, Math.max(0, z - g0) / 25), wx = wind[0] * k, wy = wind[1] * k, al = wx * wsa + wy * wca, cx = wx - al * wsa, cy = wy - al * wca; w[0] = wsa * al * wga + cx * WC; w[1] = wca * al * wga + cy * WC; } // swing-engine-perf: windAt + windSplit in place (no two arrays a step), the same sums
       aero(club, null, w, vx, vy, vz, wsp, tilt, A);
       vx += A[0] * DT; vy += A[1] * DT; vz += A[2] * DT; x += vx * DT; y += vy * DT; z += vz * DT; wsp *= 1 - AP[4] * (club.kw == null ? 1 : club.kw) * DT; spin = wsp * 30 / PI / 10000;
       if (n % 2 === 0) trace.push([x, y, z, t]); if (z - g0 > apex) apex = z - g0;

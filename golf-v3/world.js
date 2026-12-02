@@ -320,6 +320,27 @@ function warmKits() { if (typeof requestIdleCallback === 'undefined' || warmKits
   const go = dl => { while (i < its.length && dl.timeRemaining() > 6) if (its[i].next().done) i++; if (i < its.length) requestIdleCallback(go); }; requestIdleCallback(go); }
 // the stand-in: reads go to the staged value or the world; writes are staged until commit, and go to the world after it (the closures
 // made in the build, world.lodTrees and the flock, keep this object)
+// swing-engine-perf: a hole's GPU resources go when the hole goes. The old teardown freed only the geometries (and the splat textures), so
+// every hole switch left its materials, its canvas and data textures (the flag and pole stripes, the tree-shadow blob, the water's sky
+// strip, signs), and every InstancedMesh's instance buffers on the GPU: an 18-hole round grew by them hole after hole. And it freed the
+// geometries the next hole shares (the tree kits, cached per course style), which were uploaded again at the next hole's first frame.
+// Now: what the old group holds and nothing still drawn holds (the new hole, Scout, the ball, the sky, the scene's environment) is freed;
+// a render target's texture (the tree-card atlas) and anything in KEEP (the shared grass texture) never are. A resource freed here that
+// comes back later is only uploaded or compiled again by three.js (the stage warms the next hole's programs), never lost
+const KEEP = new WeakSet();
+function texIn(m, T) { for (const k in m) { const v = m[k]; if (v && v.isTexture) T.add(v); }
+  if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) T.add(v); else if (Array.isArray(v)) for (const x of v) if (x && x.isTexture) T.add(x); }
+  const ud = m.userData; if (ud) for (const k in ud) { const v = ud[k]; if (v && v.isTexture) T.add(v); else if (Array.isArray(v)) for (const x of v) if (x && x.isTexture) T.add(x); } }
+function resIn(root, R) { root.traverse(o => { if (o.geometry) R.geo.add(o.geometry); if (o.isInstancedMesh) R.inst.add(o);
+  for (const m of [].concat(o.material || [], o.customDepthMaterial || [], o.customDistanceMaterial || [])) if (!R.mat.has(m)) { R.mat.add(m); texIn(m, R.tex); } }); return R; }
+const newRes = () => ({ geo: new Set(), mat: new Set(), tex: new Set(), inst: new Set() });
+export function releaseHole(old, scene, extra) { if (!old) return; const keep = newRes();
+  if (scene) { for (const ch of scene.children) if (ch !== old) resIn(ch, keep); for (const t of [scene.environment, scene.background]) if (t && t.isTexture) keep.tex.add(t); }
+  if (extra) resIn(extra, keep); const R = resIn(old, newRes());
+  for (const o of R.inst) if (o.dispose) o.dispose();                                 // its instance matrix and colour buffers
+  for (const g of R.geo) if (!keep.geo.has(g) && !KEEP.has(g)) g.dispose();
+  for (const t of R.tex) if (!keep.tex.has(t) && !KEEP.has(t) && !t.isRenderTargetTexture) t.dispose();
+  for (const m of R.mat) if (!keep.mat.has(m) && !KEEP.has(m)) m.dispose(); }
 function holeWorld(live) { const own = {}; let done = false;
   const P = new Proxy(live, { get: (t, k) => !done && k in own ? own[k] : live[k], set: (t, k, v) => { if (done) live[k] = v; else own[k] = v; return true; }, has: (t, k) => (!done && k in own) || k in live });
   return { P, commit() { for (const k in own) live[k] = own[k]; done = true; } }; }
@@ -644,8 +665,9 @@ float vn3(vec3 p){ return vnl(vec2(p.x + p.y * .71, p.z - p.y * .63)); }   // a 
   world.flock = world.sky.weather !== 'rain' && world.sky.time !== 'dusk' ? makeFlock(world, H, G) : null;   // the old flock is disposed at commit
   world.birdPoke = (x, y, r = 20, why = 'ball') => { if (world.flock) world.flock.poke(x, y, r, why); };
   return { H, G, world, commit() {
-    if (live.holeG) { S.remove(live.holeG); live.holeG.traverse(o => { o.geometry && o.geometry.dispose(); }); }
+    const oldG = live.holeG; if (oldG) S.remove(oldG);
     if (live.flock && live.flock !== world.flock) live.flock.dispose(); if (live.atmos && live.atmos !== world.atmos && live.atmos.dispose) live.atmos.dispose(); if (live.splatTex && live.splatTex !== world.splatTex) for (const t of live.splatTex) t.dispose();
+    if (oldG && oldG !== G) releaseHole(oldG, S, G);   // swing-engine-perf: all it made (above), not what the new hole shares
     HW.commit(); S.add(G); U.uRK.value = TG.rk != null ? TG.rk : 1; if (live.setMood) live.setMood(TK); skyToWater();
     if (typeof window !== 'undefined' && window.GolfAudio && window.GolfAudio.place) window.GolfAudio.place(live.atmos ? live.atmos.sound : null);   // the sea and the falls, placed for the sound
     return live; } };
@@ -680,7 +702,7 @@ export function stageHole(world, H, opts = {}) {
 }
 // drop a staged hole that will not be taken (the menu, a new round, another hole): its geometry and its uploaded splat textures
 export function dropStage(world) { const J = world && world.stage; if (!J) return; world.stage = null; if (J.taken || !J.res) return;
-  J.res.G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); const t = J.res.world.splatTex; if (t) for (const x of t) x.dispose(); }
+  const t = J.res.world.splatTex; if (t) for (const x of t) x.dispose(); releaseHole(J.res.G, world.scene); }
 // swap in the staged hole: cb runs when it is in (at once when the stage is ready). Without a stage for H, the hole is built at once
 export function takeHole(world, H, opts, cb) { const J = world.stage;
   if (!J || J.H !== H || J.num !== (opts && opts.num)) { dropStage(world); buildHole(world, H, opts); return cb && cb(); }
@@ -774,30 +796,31 @@ function* farWorld(world, H, G, TK, B, COL) {
 function densify(P, step) { const out = []; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } out.push(P[P.length - 1]); return out; }
 
 // per frame: time, wind, flag, water, crowd, birds, mole, rain, tree LOD
+const _fw = new THREE.Vector3(), _sf = new THREE.Vector3(), _cm = new THREE.Matrix4(), DEVCAM = typeof location !== 'undefined' && /devcam=/.test(location.search);   // swing-engine-perf: tick's scratch (no new vectors or matrices a frame)
 export function tick(world, cam, dt, t, wind) {
   if (typeof window !== 'undefined' && window.__prof) { const n = performance.now(), l = window.__prof.last || n; window.__prof.last = n; if (n - l > 40 && window.__prof.spikes.length < 200) window.__prof.spikes.push([Math.round(n), Math.round(n - l)]); }
-  UF.uCamP.value.copy(cam.position); { let sc = world._scout; if (!sc || !sc.parent) { sc = null; world.scene.traverse(o => { if (!sc && o.isSkinnedMesh) sc = o; }); world._scout = sc; }
+  UF.uCamP.value.copy(cam.position); { let sc = world._scout; if (!sc || !sc.parent) { sc = null; for (const ch of world.scene.children) if (ch !== world.holeG) ch.traverse(o => { if (!sc && o.isSkinnedMesh) sc = o; }); world._scout = sc; }
     if (sc) { sc.getWorldPosition(UF.uFoc.value); UF.uFoc.value.y += 1; } else cam.getWorldDirection(UF.uFoc.value).multiplyScalar(8).add(cam.position); }
   world.lastCam = cam; if (!world._warm) { world._warm = 1; loader(world, cam); }
   U.uTime.value = t; const mps = Math.hypot(wind[0], wind[1]); U.uWind.value = Math.min(1.4, mps / 7); if (mps > .01) U.uWDir.value.set(wind[0] / mps, -wind[1] / mps);
   if (world.wtex) { world.wtex.offset.x = t * .012 + wind[0] * t * .002; world.wtex.offset.y = t * .008 + wind[1] * t * .002; }
   if (typeof window !== 'undefined' && window.__devcam) { const d = window.__devcam; cam.position.set(d[0], d[1], d[2]); cam.lookAt(d[3], d[4], d[5]); }   // dev-only (shot scripts)
   // dev-only camera override: ?devcam=flag | scout | x,y,z,tx,ty,tz (world coords). Runs after the game's camera rig.
-  if (typeof location !== 'undefined' && /devcam=/.test(location.search)) { const v = decodeURIComponent(location.search.match(/devcam=([^&]*)/)[1]); let P, L;
+  if (DEVCAM) { const v = decodeURIComponent(location.search.match(/devcam=([^&]*)/)[1]); let P, L;
     if (v === 'flag' && world.flag) { world.flag.scale.setScalar(1); if (world.pole) world.pole.material.opacity = 1; L = world.flag.position.clone(); L.y += 1.55; const a = Math.atan2(wind[1], wind[0]) + 1.9; P = L.clone().add(new THREE.Vector3(Math.cos(a) * 3.2, .3, -Math.sin(a) * 3.2)); }
     else if (v === 'scout') { let sr = null; for (const ch of world.scene.children) ch.traverse(o => { if (!sr && o.isSkinnedMesh) sr = o; }); if (sr) { L = sr.getWorldPosition(new THREE.Vector3()); L.y += .6; P = L.clone().add(new THREE.Vector3(2.6, 2.4, 3.4)); } }
     else { const n = v.split(',').map(Number); if (n.length === 6) { P = new THREE.Vector3(n[0], n[1], n[2]); L = new THREE.Vector3(n[3], n[4], n[5]); } }
     if (P) { cam.position.copy(P); cam.lookAt(L); cam.updateMatrixWorld(); } }
   if (world.flag) { const fo = world.flag.userData.fo || 0; // v5: flagstick out / laid down (game.js fo 0..1): the cloth stops fluttering and lies flat on the grass, resumes when back in
     world.flagCloth.rotation.y = Math.atan2(wind[1], wind[0]) * (1 - fo) + Math.PI / 2 * fo; if (world.flagU) { world.flagU.uFO.value = fo; if (fo < 1) world.flagU.uFT.value = t; world.flagU.uFW.value = Math.min(1, .12 + mps / 8); } }
-  if (world.shadows && world.sunLight) { const L = world.sunLight, fw = new THREE.Vector3(); cam.getWorldDirection(fw); const gh0 = world.H ? world.H.h(cam.position.x, -cam.position.z) : 0, dd = Math.min(220, Math.max(8, (cam.position.y - gh0) / Math.max(.01, -fw.y))), hi = cam.position.y - gh0 > 15, tt = hi ? dd : Math.min(60, dd) * .35 + 4, E = hi ? Math.min(120, Math.max(42, Math.round(dd * .8 / 8) * 8)) : 42;
+  if (world.shadows && world.sunLight) { const L = world.sunLight, fw = _fw; cam.getWorldDirection(fw); const gh0 = world.H ? world.H.h(cam.position.x, -cam.position.z) : 0, dd = Math.min(220, Math.max(8, (cam.position.y - gh0) / Math.max(.01, -fw.y))), hi = cam.position.y - gh0 > 15, tt = hi ? dd : Math.min(60, dd) * .35 + 4, E = hi ? Math.min(120, Math.max(42, Math.round(dd * .8 / 8) * 8)) : 42;
     { const sc = L.shadow.camera; if (sc.right !== E) { sc.left = sc.bottom = -E; sc.right = sc.top = E; sc.updateProjectionMatrix(); } }
-    const f = cam.position.clone().addScaledVector(fw, tt), q = E * 2 / 2048 * 4; f.x = Math.round(f.x / q) * q; f.z = Math.round(f.z / q) * q; f.y = world.H ? world.H.h(f.x, -f.z) : 0;
+    const f = _sf.copy(cam.position).addScaledVector(fw, tt), q = E * 2 / 2048 * 4; f.x = Math.round(f.x / q) * q; f.z = Math.round(f.z / q) * q; f.y = world.H ? world.H.h(f.x, -f.z) : 0;
     L.target.position.copy(f); L.position.copy(f).addScaledVector(world.sunDir, 300); L.target.updateMatrixWorld();
     if (!world._cs || t - world._cs > 1) { world._cs = t; for (const ch of world.scene.children) if (ch.isGroup && ch !== world.holeG) ch.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });   // Scout's root
-      world.scene.traverse(o => { if (o.isSkinnedMesh || (o.isMesh && o.geometry && o.geometry.type === 'SphereGeometry' && o.geometry.parameters.radius < .1 && o.parent === world.scene)) o.castShadow = true;   // Scout and the ball
+      for (const ch of world.scene.children) if (ch !== world.holeG) ch.traverse(o => { if (o.isSkinnedMesh || (o.isMesh && o.geometry && o.geometry.type === 'SphereGeometry' && o.geometry.parameters.radius < .1 && o.parent === world.scene)) o.castShadow = true;   // Scout and the ball
       if (o.isSkinnedMesh && !o.userData.rim && o.material && o.material.isMeshStandardMaterial !== undefined) { o.userData.rim = 1; const mt = o.material; mt.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.) * vec3(.22, .2, .16);\n#include <opaque_fragment>'); }; mt.needsUpdate = true; } }); } }
-  if (world.crowd && world.crowd.all.length) { const C = world.crowd, cx = cam.position.x, cy = -cam.position.z, M = new THREE.Matrix4(), H = world.H; let n = 0; C.cheer = Math.max(0, C.cheer - dt * .35);
+  if (world.crowd && world.crowd.all.length) { const C = world.crowd, cx = cam.position.x, cy = -cam.position.z, M = _cm, H = world.H; let n = 0; C.cheer = Math.max(0, C.cheer - dt * .35);
     for (const p of C.all) { if (Math.hypot(p[0] - cx, p[1] - cy) > 320) continue; const z = H.h(p[0], p[1]), hop = Math.max(0, Math.sin(t * (6 + p[2] * 3) + p[2] * 9)) * (.04 + C.cheer * .35);
       M.makeTranslation(p[0], z + .7 + hop, -p[1]); C.body.setMatrixAt(n, M); M.makeTranslation(p[0], z + 1.42 + hop, -p[1]); C.head.setMatrixAt(n, M); n++; }
     C.body.count = C.head.count = n; C.body.instanceMatrix.needsUpdate = C.head.instanceMatrix.needsUpdate = true; }
@@ -845,7 +868,7 @@ function grassTex() { if (GRASS_T) return GRASS_T;
     for (let i = 0; i < 70; i++) { const cx = r() * 256, cy = r() * 256, rr = 10 + r() * 22, v = Math.round(100 + r() * 60); for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { const g = x.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, rr); g.addColorStop(0, `rgba(${v},${v},${v},.5)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); x.fillStyle = g; x.fillRect(cx + ox - rr, cy + oy - rr, rr * 2, rr * 2); } }
     x.lineCap = 'round'; for (let i = 0; i < 2600; i++) { const cx = r() * 256, cy = r() * 256, L = 3 + r() * 7, a = -1.57 + (r() - .5) * 1.1, v = Math.round(r() < .5 ? 60 + r() * 40 : 160 + r() * 60); x.strokeStyle = `rgba(${v},${v},${v},.55)`; x.lineWidth = 1 + r() * 1.2;
       for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { x.beginPath(); x.moveTo(cx + ox, cy + oy); x.lineTo(cx + ox + Math.cos(a) * L, cy + oy + Math.sin(a) * L); x.stroke(); } } }
-  const GT = GRASS_T = new THREE.CanvasTexture(cv); GT.wrapS = GT.wrapT = THREE.RepeatWrapping; GT.anisotropy = 4; GT.colorSpace = THREE.NoColorSpace; return GT; }
+  const GT = GRASS_T = new THREE.CanvasTexture(cv); KEEP.add(GT); GT.wrapS = GT.wrapT = THREE.RepeatWrapping; GT.anisotropy = 4; GT.colorSpace = THREE.NoColorSpace; return GT; }
 // the ground types in the splat textures (three RGBA, in this order); the rough and out of bounds are what is left (the vertex colour).
 // WK: each type's weights (mown, green, sand, rough) for the shader's grain, texture and edge effects
 const SPLAT = ['fairway', 'tee', 'semi', 'fringe', 'green', 'bunker', 'pot', 'waste', 'path', 'fescue', 'water'];

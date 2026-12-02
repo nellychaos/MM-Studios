@@ -167,20 +167,23 @@ function playsTo(T, cid) { if (!G.st || !relief() || !playsAid()) return null; c
 function suggestTo(T, L) { const b = G.st.ball, d = Math.hypot(T[0] - b[0], T[1] - b[1]); let c = SIM.suggest(d, L); if (!relief() || !playsAid() || c === 'P') return c;
   for (let i = 0; i < 2; i++) c = SIM.suggest(Math.max(1, playsTo(T, c)), L); return c; }
 const SW = { tee: '#6FB455', fairway: '#5A9B44', semi: '#4F8B3C', rough: '#3F7D35', fescue: '#B3A766', fringe: '#73AE55', green: '#7DC462', bunker: '#E9DAA9', pot: '#D4C08A', waste: '#C3B289', path: '#A9A397' };
+// swing-engine-perf: hud() runs every frame at the address; a text or style written only when it changes (the same write each frame
+// replaced the text node and dirtied the style and layout of the HUD 60 times a second for nothing)
+const tx = (id, v) => { const e = $(id); v = String(v); if (e.textContent !== v) e.textContent = v; }, sty = (id, k, v) => { const e = $(id); if (e['_s' + k] !== v) { e['_s' + k] = v; e.style[k] = v; } };
 function hud() { const h = H(), c = club(), L = lie(), S = SIM.SURF[L] || {}, tp = G.res.reduce((a, r) => a + r, 0) + (G.st ? 0 : 0);
-  $('hNo').textContent = holeNo(G.hi); $('hName').textContent = h.name; $('hSub').textContent = `Par ${h.par} · ${fD(h.length)}` + (h.pin ? ` · ${h.pin.name}` : '');
-  $('hStroke').textContent = G.st.done ? PL(G.st.strokes, 'shot') : `Shot ${G.st.strokes + 1}`; $('hTot').textContent = tp ? (tp > 0 ? '+' : '') + tp : 'E';
+  tx('hNo', holeNo(G.hi)); tx('hName', h.name); tx('hSub', `Par ${h.par} · ${fD(h.length)}` + (h.pin ? ` · ${h.pin.name}` : ''));
+  tx('hStroke', G.st.done ? PL(G.st.strokes, 'shot') : `Shot ${G.st.strokes + 1}`); tx('hTot', tp ? (tp > 0 ? '+' : '') + tp : 'E');
   const w = G.windInfo || { v: [0, 0], mph: 0 }, rel = Math.atan2(w.v[0], w.v[1]) * 180 / Math.PI - (G.mode === 'overview' || G.mode === 'map' ? 0 : G.aim);
-  $('wArrow').style.transform = `rotate(${rel}deg)`; $('wTxt').textContent = Math.round(Math.hypot(...w.v) * MPH);
-  $('lieSw').style.background = SW[L] || '#444'; $('lieName').textContent = surfLabel(L);
+  sty('wArrow', 'transform', `rotate(${rel}deg)`); tx('wTxt', Math.round(Math.hypot(...w.v) * MPH));
+  sty('lieSw', 'background', SW[L] || '#444'); tx('lieName', surfLabel(L));
   const fx = []; if (S.pow < 1) fx.push(`Power ${Math.round(S.pow * 100)}%`); if (S.spin < 1) fx.push(S.spin < .5 ? 'Low spin' : 'Less spin'); if (S.acc) fx.push(`Spread ±${S.acc}°`); if (S.max) fx.push(`${SIM.CLUBS.find(k => k.id === S.max).name} or less`);
   // the lie at the ball (LIES.md): version 2 says the lie kind and the slope in plain words on a line below; version 1 rounds (ranked days
   // before RU.LIES_FROM) keep the old tip
   if (G.st && RU.liesV(G.R) === 2) { const I = RU.lieInfo(h, G.st.ball, G.aim, G.R), fx = $('lieFx'), t = [I.lie, I.slope].filter(Boolean).join('\n');
-    $('lieTip').textContent = S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : ''; if (fx && fx.textContent !== t) fx.textContent = t; }
-  else { const lk = G.st ? SIM.lieKind(lie(), G.st.ball) : ''; $('lieTip').textContent = (S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : '') + (lk === 'flier' ? ' · flier' : lk === 'plugged' ? ' · plugged' : ''); if ($('lieFx')) $('lieFx').textContent = ''; }
-  $('dPin').textContent = fD(distPin()); { const pl = c.id === 'P' ? null : playsTo(h.cup, c.id), sm = $('dist').querySelector('small'); if (sm) sm.textContent = pl != null && Math.abs(pl - distPin()) >= 3 ? `plays ${fD(pl)}` : 'pin'; } // v6 relief
-  $('cName').textContent = c.name; $('cCarry').textContent = c.id === 'P' ? `${fD(RU.puttMax(distPin()))} max` : fD(c.carry * (S.pow || 1)); 
+    tx('lieTip', S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : ''); if (fx && fx.textContent !== t) fx.textContent = t; }
+  else { const lk = G.st ? SIM.lieKind(lie(), G.st.ball) : ''; tx('lieTip', (S.pow < 1 ? ` ${Math.round(S.pow * 100)}%` : '') + (lk === 'flier' ? ' · flier' : lk === 'plugged' ? ' · plugged' : '')); if ($('lieFx')) tx('lieFx', ''); }
+  tx('dPin', fD(distPin())); { const pl = c.id === 'P' ? null : playsTo(h.cup, c.id), sm = $('dist').querySelector('small'); if (sm) { const v = pl != null && Math.abs(pl - distPin()) >= 3 ? `plays ${fD(pl)}` : 'pin'; if (sm.textContent !== v) sm.textContent = v; } } // v6 relief
+  tx('cName', c.name); tx('cCarry', c.id === 'P' ? `${fD(RU.puttMax(distPin()))} max` : fD(c.carry * (S.pow || 1))); 
   document.body.classList.toggle('full', c.id !== 'P'); }
 function setClub(id, manual) { if (!SIM.allowed(id, lie())) return; G.club = id; G.auto = !manual; retarget(); hud(); preview(G.live); if (manual && G.mode !== 'menu') { scout.beauty(id, G.set); AU.play('ui'); } }
 { const prev = () => { const i = SIM.clubIndex(G.club); if (i < SIM.CLUBS.length - 1 && !G.busy) setClub(SIM.CLUBS[i + 1].id, true); };

@@ -269,7 +269,14 @@
     const nodesIn = (x, y, st, ox, oy) => { const i = Math.floor((x - ox) / st), j = Math.floor((y - oy) / st);
       return [[ox + i * st, oy + j * st], [ox + (i + 1) * st, oy + j * st], [ox + i * st, oy + (j + 1) * st], [ox + (i + 1) * st, oy + (j + 1) * st]]; };
     H.nodesAt = (x, y) => (inFine(x, y) ? nodesIn(x, y, .25, fx0, fy0) : nodesIn(x, y, 1, gx0, gy0));
-    H.h = (x, y) => hb(x, y).z; H.grad = (x, y) => { const r = hb(x, y); return [r.gx, r.gy]; };
+    // swing-engine-perf: H.h without the object hb returns (the flight reads it 2-3 times a 5 ms step), and a one-entry memo (the step reads
+    // the same point again). The same nodes and the same sum in the same order as hb, so the same number to the last bit
+    let mX = NaN, mY = NaN, mZ = 0;
+    function hz(x, y) { if (x === mX && y === mY) return mZ; let fx, fy, N, B;
+      if (inGF(x, y)) { fx = (x - fx0) * 4; fy = (y - fy0) * 4; N = nodeF; } else if ((B = boxAt(x, y))) { fx = (x - fx0) * 4; fy = (y - fy0) * 4; N = B.node; } else { fx = x - gx0; fy = y - gy0; N = nodeC; }
+      const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, a = N(i, j), b = N(i + 1, j), c = N(i, j + 1), d = N(i + 1, j + 1);
+      mX = x; mY = y; return (mZ = a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v); }
+    H.h = hz; H.grad = (x, y) => { const r = hb(x, y); return [r.gx, r.gy]; };
     H.normal = (x, y) => { const r = hb(x, y), l = Math.sqrt(r.gx * r.gx + r.gy * r.gy + 1); return [-r.gx / l, -r.gy / l, 1 / l]; };
     H.hExact = hExact;
     // ---------- surface ----------
