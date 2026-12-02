@@ -174,9 +174,17 @@ T('v10 real courses', () => {
     if (d < 0 && ids.some(isNew)) before++; if (d >= 0) ids.filter(isNew).forEach(id => seen.add(id)); }
   ok(!before && AU.every(s => seen.has(s.id)) && LK.every(s => seen.has(s.id)), `days before ${HO.REAL_FROM} keep the 36-hole pool, days from it draw all eighteen new holes (${before} mixed rounds, ${seen.size} new holes seen in 56 days)`);
   // a few of the real-world landmarks, so a redesign cannot quietly drop them
-  { const h = H('au3'); ok(h.surf(0, 120) === 'water' || h.surf(0, 128) === 'water' || h.surf(2, 125) === 'water', "Golden Bell: Rae's Creek sits in front of the green"); }
+  { const h = H('au3'), c = h.cup; ok([18, 21, 24, 27].some(d => h.surf(c[0], c[1] - d) === 'water'), "Golden Bell: Rae's Creek sits in front of the green"); }
   { const h = H('au6'); const g = h.cup; ok(['water', 'hazard'].includes(h.surf(g[0], g[1] - 28)) || h.surf(g[0], g[1] - 22) === 'water' || h.surf(g[0] - 4, g[1] - 25) === 'water', 'Firethorn: a pond fronts the green'); }
   { const h = H('au7'); ok(h.surf(0, 80) === 'water' || h.surf(0, 90) === 'water' || h.surf(2, 100) === 'water', 'Redbud: a full carry over water'); }
+  // swing-augusta-r2: every Augusta hole is the Masters card x AUG_K (0.83, Scout's clubs against a tour player's; par 5s 0.90), the green complex carried through whole
+  { const A = HO.SPECS.filter(s => /^auf?\d$/.test(s.id)), off = A.filter(s => !s.real || Math.abs(HO.hole(s.id).length / (s.real * .9144 * (s.par === 5 ? .9 : .83)) - 1) > .03);
+    ok(A.length === 18 && !off.length, 'Augusta plays the Masters card club for club: ' + (off.map(s => `${s.id} ${HO.hole(s.id).length} m for ${s.real} yd`).join(', ') || 'all 18 within 3%'));
+    const L = id => HO.hole(id).length; ok(L('au3') < L('au7') && L('au7') < L('auf6') && L('auf6') < L('auf4'), 'the par 3s keep the real order: 12 shortest, then 16, 6 and the long 4th');
+    ok(L('au4') < L('au6') && L('au6') < L('auf2') && L('auf8') < L('auf2'), 'the par 5s keep the real order: 13 shortest, 2 the longest');
+    { const h = H('au3'), g = h.spec.green; ok(g.a > .25 && g.ry < g.rx / 2, "Golden Bell: a long, shallow green set on the diagonal"); }
+    { const h = H('au7'), c = h.cup; ok(h.h(c[0] + 8, c[1]) - h.h(c[0] - 8, c[1]) > .1 && h.surf(c[0] - 24, c[1] - 30) === 'water', 'Redbud: the green falls right to left toward the pond up the left'); }
+    { const A9 = A.filter(s => s.course === 'augusta' && s.layers.some(L => L.s === 'waste')); ok(A9.length >= 6, 'pine straw under the back-nine pines (' + A9.map(s => s.id).join() + ')'); } }
   { const h = H('lk2'); ok((LK.find(s => s.id === 'lk2').layers || []).some(L => L.s === 'water'), 'Botany Lake: the signature dogleg wraps around the lake'); }
   { const h = H('lk9'); ok((LK.find(s => s.id === 'lk9').layers || []).some(L => L.s === 'water'), 'Kingfisher: water guards the closing par 3'); }
 });

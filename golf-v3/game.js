@@ -198,7 +198,7 @@ const SW = { tee: '#6FB455', fairway: '#5A9B44', semi: '#4F8B3C', rough: '#3F7D3
 // replaced the text node and dirtied the style and layout of the HUD 60 times a second for nothing)
 const tx = (id, v) => { const e = $(id); v = String(v); if (e.textContent !== v) e.textContent = v; }, sty = (id, k, v) => { const e = $(id); if (e['_s' + k] !== v) { e['_s' + k] = v; e.style[k] = v; } };
 function hud() { const h = H(), c = club(), L = lie(), S = SIM.SURF[L] || {}, tp = G.res.reduce((a, r) => a + r, 0) + (G.st ? 0 : 0);
-  tx('hNo', holeNo(G.hi)); tx('hName', h.name); tx('hSub', `Par ${h.par} · ${fD(h.length)}` + (h.pin ? ` · ${h.pin.name}` : ''));
+  tx('hNo', holeNo(G.hi)); tx('hName', h.name); tx('hSub', `Par ${h.par} · ${fD(h.length)}` + (h.spec && h.spec.real ? ` · real ${h.spec.real} yd` : '') + (h.pin ? ` · ${h.pin.name}` : '')); // swing-augusta-r2: the real scorecard yardage beside the scaled length
   tx('hStroke', G.st.done ? PL(G.st.strokes, 'shot') : `Shot ${G.st.strokes + 1}`); tx('hTot', tp ? (tp > 0 ? '+' : '') + tp : 'E');
   const w = G.windInfo || { v: [0, 0], mph: 0 }, rel = Math.atan2(w.v[0], w.v[1]) * 180 / Math.PI - (G.mode === 'overview' || G.mode === 'map' ? 0 : G.aim);
   sty('wArrow', 'transform', `rotate(${rel}deg)`); tx('wTxt', Math.round(Math.hypot(...w.v) * MPH));

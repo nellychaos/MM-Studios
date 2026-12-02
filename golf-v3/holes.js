@@ -1091,8 +1091,9 @@
       { type: 'cant', pts: [[0, 150], [-6, 240], [-40, 290]], w: 30, g: -.03, fade: 30 }],
     green: { x: -80, y: 358, rx: 13, ry: 15, a: -.4, up: .2, tilt: [.0034, .0036], tiers: [{ d: [-.2, .98], at: 3, h: .28, soft: 3 }], speed: 'fast', grain: [0, 0],
       contour: [{ t: 'falsefront', h: .25 }, { t: 'crown', f: 2, s: -3, r: 6, h: .12 }] },
-    layers: [{ s: 'bunker', x: 22, y: 196, rx: 8, ry: 5, a: .3 }, { s: 'bunker', x: -48, y: 300, rx: 10, ry: 5.5, a: .4 }, { s: 'bunker', x: -66, y: 353, rx: 8, ry: 5, a: .2 },
-      { s: 'waste', x: -20, y: 250, rx: 16, ry: 8, a: .5 }, { s: 'semi', x: -80, y: 358, rx: 20, ry: 22, a: -.4, under: 1 }, { s: 'path', pts: [[24, 6], [32, 200], [8, 330], [-20, 400]], w: 2.6 }],
+    layers: [{ s: 'bunker', x: 22, y: 196, rx: 8, ry: 5, a: .3 }, { s: 'bunker', x: -30, y: 296, rx: 12, ry: 6.5, a: .5 }, { s: 'bunker', x: -66, y: 353, rx: 8, ry: 5, a: .2 },   // r2: the giant fairway bunker (MacKenzie's old green site) right of the approach
+      { s: 'waste', x: -20, y: 250, rx: 16, ry: 8, a: .5 }, { s: 'semi', x: -80, y: 358, rx: 20, ry: 22, a: -.4, under: 1 }, { s: 'path', pts: [[24, 6], [32, 200], [8, 330], [-20, 400]], w: 2.6 },
+      { s: 'waste', x: -58, y: 150, rx: 8, ry: 80 }, { s: 'waste', x: 33, y: 120, rx: 5.5, ry: 70 }],
     trees: [{ x0: -130, x1: -55, y0: 10, y1: 300, n: 90, h: [16, 24] }, { x0: 28, x1: 70, y0: 10, y1: 380, n: 80, h: [16, 24] }, { x0: -130, x1: 20, y0: 385, y1: 410, n: 28, h: [16, 22] }],
     blooms: [{ x: -16, y: -8, r: 7, n: 10, c: 3 }, { x: 18, y: -6, r: 6, n: 8, c: 3 }, { x: -96, y: 380, r: 9, n: 12 }, { x: -62, y: 384, r: 8, n: 10, c: 1 }] },
   { id: 'au2', course: 'augusta', relief: 1, name: 'White Dogwood', par: 4, seed: 809, bearing: 214, exposure: 1, bank: 1, tee: [0, 0], cup: [29, 393], bounds: [-80, 90, -20, 450],
@@ -1102,21 +1103,23 @@
     green: { x: 29, y: 393, rx: 14, ry: 13, a: .2, up: .25, tilt: [.0029, .0017], speed: 'fast', grain: [0, 0],
       contour: [{ t: 'falsefront', h: .22 }, { t: 'crown', f: 2, s: -2, r: 5, h: .1 }] },
     layers: [{ s: 'water', x: -14, y: 384, rx: 18, ry: 14, a: .2, level: .2, org: .2 }, { s: 'bunker', x: 38, y: 406, rx: 6, ry: 5.5, a: .2 },
-      { s: 'semi', x: 29, y: 393, rx: 21, ry: 20, a: .2, under: 1 }, { s: 'path', pts: [[26, 6], [34, 250], [48, 400]], w: 2.6 }],
+      { s: 'semi', x: 29, y: 393, rx: 21, ry: 20, a: .2, under: 1 }, { s: 'path', pts: [[26, 6], [34, 250], [48, 400]], w: 2.6 },
+      { s: 'waste', x: -41, y: 200, rx: 6.5, ry: 90 }, { s: 'waste', x: 45, y: 180, rx: 6.5, ry: 80 }],
     trees: [{ x0: -80, x1: -36, y0: 10, y1: 420, n: 90, h: [16, 24] }, { x0: 40, x1: 90, y0: 10, y1: 360, n: 70, h: [16, 24] }, { x0: -50, x1: 90, y0: 425, y1: 450, n: 24, h: [16, 22] }],
     blooms: [{ x: 30, y: 418, r: 10, n: 12 }, { x: 56, y: 400, r: 7, n: 8, c: 2 }] },
   { id: 'au3', course: 'augusta', name: 'Golden Bell', par: 3, seed: 817, bearing: 210, exposure: 1.45, bank: 0, tee: [0, 0], cup: [0, 148], bounds: [-90, 90, -20, 200],
     note: "The shortest hole, and the most famous par 3. A short iron over Rae's Creek to a long, shallow green. A bunker sits in front and two behind; the wind swirls in the valley and club choice is the whole riddle.",
     fair: [{ pts: [[0, 10], [0, 22]], w: 16 }],
     lift: [{ type: 'profile', pts: [[-30, 5.9], [0, 5.9], [22, 4.6], [44, 2.9], [74, 2.1], [104, 1.7], [126, 1], [148, 2.8], [200, 3.4]], k: .6 }],   // USGS 1 m: 53.7 -> 50.7 m, 3.1 m down to Rae's Creek and up 1.7 m to the green
-    green: { x: 0, y: 148, rx: 16, ry: 8, a: .15, up: .1, tilt: [0, .0047], speed: 'fast', grain: [0, 0],
+    green: { x: 0, y: 148, rx: 17, ry: 7.5, a: .32, up: .1, tilt: [.0015, .0047], speed: 'fast', grain: [0, 0],   // r2: the long, shallow green set on the diagonal, front left to back right, so the right pins are the longer carry
       contour: [{ t: 'crown', f: 0, s: 0, r: 7, h: .1 }, { t: 'runoff', side: 1, h: .22 }] },
-    layers: [{ s: 'water', pts: [[-55, 126], [55, 128]], w: 14, level: .3, org: .2 }, { s: 'bunker', x: 1, y: 137, rx: 6, ry: 3.4, a: .15 },
-      { s: 'bunker', x: -3, y: 158, rx: 4.5, ry: 3.4 }, { s: 'bunker', x: 6, y: 160, rx: 4, ry: 3.2, a: .4 },
-      { s: 'semi', x: 0, y: 148, rx: 22, ry: 13, a: .15, under: 1 }, { s: 'path', pts: [[-22, 6], [-34, 80], [-31, 126], [-30, 170], [-24, 194]], w: 2.4 }],
+    layers: [{ s: 'water', pts: [[-58, 119], [-30, 122], [-6, 126], [18, 131], [40, 137], [58, 140]], w: 13, level: .3, org: .25 }, { s: 'bunker', x: -3, y: 136.5, rx: 6, ry: 3.2, a: .32 },   // r2: Rae's Creek runs along the shaved bank, parallel to the green
+      { s: 'bunker', x: -13, y: 151, rx: 4.5, ry: 3.2, a: .3 }, { s: 'bunker', x: 6, y: 159.5, rx: 4.2, ry: 3, a: .4 },
+      { s: 'semi', x: 0, y: 148, rx: 23, ry: 12, a: .32, under: 1 }, { s: 'path', pts: [[-22, 6], [-34, 80], [-33, 121], [-30, 170], [-24, 194]], w: 2.4 }],
     trees: [{ x0: -90, x1: -48, y0: 0, y1: 200, n: 50, h: [16, 24] }, { x0: 48, x1: 90, y0: 0, y1: 200, n: 50, h: [16, 24] }, { x0: -40, x1: 40, y0: 175, y1: 200, n: 16, h: [14, 20] }],
-    bridges: [{ x: -31, y: 126, a: 2, name: 'Hogan Bridge' }],   // v10b: Hogan Bridge, the stone footbridge over Rae's Creek to the green (left)
-    blooms: [{ x: -22, y: 172, r: 9, n: 14 }, { x: 4, y: 176, r: 10, n: 16 }, { x: 28, y: 170, r: 9, n: 14 }, { x: -44, y: 160, r: 6, n: 8, c: 0 }, { x: 40, y: 150, r: 7, n: 9, c: 1 }, { x: 46, y: 112, r: 7, n: 8, c: 2 }] },
+    bridges: [{ x: -33, y: 121, a: 2, name: 'Hogan Bridge' }],   // v10b: Hogan Bridge, the stone footbridge over Rae's Creek to the green (left)
+    blooms: [{ x: -22, y: 170, r: 9, n: 16 }, { x: 4, y: 176, r: 10, n: 18 }, { x: 30, y: 174, r: 9, n: 16 }, { x: -44, y: 158, r: 6, n: 9, c: 0 }, { x: 44, y: 160, r: 7, n: 10, c: 1 }, { x: 46, y: 112, r: 7, n: 8, c: 2 },
+      { x: -16, y: -10, r: 6, n: 9, c: 5 }, { x: 17, y: -8, r: 6, n: 9, c: 5 }, { x: -48, y: 136, r: 5, n: 6, c: 5 }] },   // r2: the azalea bank behind the green, and golden bell (forsythia) at the tee and by Hogan Bridge
   { id: 'au4', course: 'augusta', relief: 1, name: 'Azalea', par: 5, seed: 821, bearing: 360, exposure: .95, bank: 1, tee: [0, 0], cup: [-180, 356], bounds: [-230, 70, -20, 410],
     note: "A sweeping dogleg left along a tributary of Rae's Creek, azaleas on the banks. The corner can be cut, but the second or third must carry the creek that fronts the green; four bunkers wait behind. A reachable gamble for a brave two.",
     fair: [{ pts: [[0, 40], [0, 150], [0, 256], [-50, 300], [-110, 318]], w: 32 }],
@@ -1138,7 +1141,8 @@
     lift: [{ type: 'profile', pts: [[-30, 1], [0, 1], [52, 1.6], [104, 3.9], [174, 5.1], [243, 7.7], [294, 7.7], [342, 9.1], [390, 9.4]], k: .6 }, { type: 'rumple', h: .3, l: 18 }],   // USGS 1 m: 60.0 -> 69.3 m, 9.3 m up
     green: { x: -38, y: 342, rx: 14, ry: 16, a: -.3, up: .2, tilt: [-.005, .0013], tiers: [{ d: [-.3, .95], at: 0, h: .32, soft: 4 }, { d: [-.3, .95], at: 6, h: .28, soft: 4 }], speed: 'fast', grain: [0, 0],
       contour: [{ t: 'crown', f: 0, s: 0, r: 8, h: .14 }, { t: 'falsefront', h: .22 }] },
-    layers: [{ s: 'semi', x: -38, y: 342, rx: 22, ry: 23, a: -.3, under: 1 }, { s: 'path', pts: [[24, 6], [30, 200], [16, 370]], w: 2.6 }],
+    layers: [{ s: 'semi', x: -38, y: 342, rx: 22, ry: 23, a: -.3, under: 1 }, { s: 'path', pts: [[24, 6], [30, 200], [16, 370]], w: 2.6 },
+      { s: 'waste', x: -47, y: 170, rx: 7, ry: 80 }, { s: 'waste', x: 33, y: 160, rx: 5.5, ry: 70 }],
     trees: [{ x0: -100, x1: -42, y0: 10, y1: 320, n: 80, h: [16, 24] }, { x0: 28, x1: 70, y0: 10, y1: 370, n: 80, h: [16, 24] }, { x0: -90, x1: 40, y0: 365, y1: 390, n: 24, h: [16, 22] }] },
   { id: 'au6', course: 'augusta', relief: 1, name: 'Firethorn', par: 5, seed: 833, bearing: 287, exposure: 1, bank: 1, tee: [0, 0], cup: [-1, 482], bounds: [-90, 90, -20, 530],
     note: 'A straight, downhill par 5. The second can reach, but a pond guards the front of the green and a bunker sits to the right. A tidy lay-up short of the water leaves a short pitch; a greedy long iron can find the drink.',
@@ -1147,7 +1151,8 @@
     green: { x: -1, y: 482, rx: 13, ry: 12, a: 0, up: .25, tilt: [.0031, .0037], speed: 'fast', grain: [0, 0],
       contour: [{ t: 'falsefront', h: .22 }, { t: 'crown', f: 2, s: 0, r: 6, h: .12 }] },
     layers: [{ s: 'water', x: -6, y: 458, rx: 24, ry: 10, a: 0, level: 2, org: .2 }, { s: 'bunker', x: 18, y: 476, rx: 7, ry: 4.5, a: .4 },
-      { s: 'semi', x: -1, y: 482, rx: 20, ry: 18, under: 1 }, { s: 'path', pts: [[26, 6], [32, 300], [24, 520]], w: 2.6 }],
+      { s: 'semi', x: -1, y: 482, rx: 20, ry: 18, under: 1 }, { s: 'path', pts: [[26, 6], [32, 300], [24, 520]], w: 2.6 },
+      { s: 'waste', x: -45, y: 250, rx: 7, ry: 110 }, { s: 'waste', x: 43, y: 240, rx: 7, ry: 110 }],
     trees: [{ x0: -90, x1: -40, y0: 10, y1: 500, n: 100, h: [16, 24] }, { x0: 38, x1: 90, y0: 10, y1: 500, n: 90, h: [16, 24] }, { x0: -60, x1: 60, y0: 505, y1: 530, n: 22, h: [16, 22] }],
     bridges: [{ x: -26, y: 458, a: 0, name: 'Sarazen Bridge' }],   // v10b: Sarazen Bridge over the left end of the pond
     blooms: [{ x: -30, y: 500, r: 8, n: 10 }, { x: 28, y: 498, r: 8, n: 10, c: 1 }] },
@@ -1155,13 +1160,13 @@
     note: 'Played entirely over water to a green that sits just beyond the pond and bends a little left. Bunkers right and back catch the long miss; anything short is wet.',
     fair: [{ pts: [[0, 10], [0, 22]], w: 16 }],
     lift: [{ type: 'profile', pts: [[-30, 1.4], [0, 1.4], [24, 1.5], [48, 1], [112, 1], [136, 1.5], [160, 2.5], [210, 2.8]], k: .6 }],   // USGS 1 m: 63.3 -> 64.5 m, the pond in the hollow
-    green: { x: 0, y: 160, rx: 15, ry: 12, a: -.2, up: .22, tilt: [.0049, .0038], speed: 'fast', grain: [0, 0],
+    green: { x: 0, y: 160, rx: 15, ry: 12, a: -.2, up: .22, tilt: [.011, .003], speed: 'fast', grain: [0, 0],   // r2: the green falls hard from the right shelf to the left, toward the pond (the Sunday pin, bottom left)
       contour: [{ t: 'crown', f: -2, s: 3, r: 5, h: .1 }, { t: 'runoff', side: -1, h: .16 }] },
-    layers: [{ s: 'water', x: 0, y: 70, rx: 44, ry: 50, a: 0, level: .2, org: .2 }, { s: 'bunker', x: 16, y: 140, rx: 6, ry: 4.5, a: .3 },
+    layers: [{ s: 'water', x: -6, y: 72, rx: 46, ry: 50, a: 0, level: .2, org: .2 }, { s: 'water', x: -24, y: 128, rx: 13, ry: 11, a: -.3, level: .2, org: .2 }, { s: 'bunker', x: 16, y: 140, rx: 6, ry: 4.5, a: .3 },   // r2: the pond runs on up the left to the front-left of the green
       { s: 'bunker', x: -12, y: 164, rx: 6, ry: 3.6, a: .3 }, { s: 'bunker', x: 10, y: 174, rx: 8, ry: 5, a: .4 },
       { s: 'semi', x: 0, y: 160, rx: 20, ry: 17, a: -.2, under: 1 }, { s: 'path', pts: [[24, 6], [50, 80], [32, 200]], w: 2.4 }],
     trees: [{ x0: -90, x1: -52, y0: 0, y1: 210, n: 45, h: [16, 24] }, { x0: 52, x1: 90, y0: 0, y1: 210, n: 45, h: [16, 24] }, { x0: -40, x1: 40, y0: 188, y1: 210, n: 14, h: [14, 20] }],
-    blooms: [{ x: -14, y: 186, r: 9, n: 12 }, { x: 22, y: 190, r: 8, n: 10, c: 4 }] },
+    blooms: [{ x: -14, y: 186, r: 9, n: 14 }, { x: 22, y: 190, r: 8, n: 12, c: 4 }, { x: -48, y: 150, r: 7, n: 10, c: 3 }, { x: 50, y: 24, r: 7, n: 9, c: 0 }, { x: 46, y: 120, r: 6, n: 8, c: 4 }] },   // r2: redbud and azalea round the pond
   { id: 'au8', course: 'augusta', name: 'Nandina', par: 4, seed: 847, bearing: 10, exposure: 1, bank: 1.5, tee: [0, 0], cup: [-15, 357], bounds: [-90, 80, -20, 405],
     note: 'A nearly straight four that climbs a little. A fairway bunker left of the landing, then two greenside bunkers short of a generous green. The Ike Tree used to stand in the fairway; the line is still the one to hold.',
     fair: [{ pts: [[0, 40], [0, 140], [0, 222], [-8, 290], [-12, 330]], w: 30 }],
@@ -1169,7 +1174,8 @@
     green: { x: -15, y: 357, rx: 13, ry: 14, a: .2, up: .2, tilt: [-.001, .002], speed: 'fast', grain: [0, 0],
       contour: [{ t: 'falsefront', h: .22 }, { t: 'crown', f: 0, s: -2, r: 6, h: .12 }] },
     layers: [{ s: 'bunker', x: -36, y: 236, rx: 6.5, ry: 6, a: .2 }, { s: 'bunker', x: -9, y: 346, rx: 7, ry: 5, a: .2 }, { s: 'bunker', x: -27, y: 346, rx: 6.5, ry: 5, a: .3 },
-      { s: 'semi', x: -15, y: 357, rx: 20, ry: 20, a: .2, under: 1 }, { s: 'path', pts: [[24, 6], [30, 220], [20, 390]], w: 2.6 }],
+      { s: 'semi', x: -15, y: 357, rx: 20, ry: 20, a: .2, under: 1 }, { s: 'path', pts: [[24, 6], [30, 220], [20, 390]], w: 2.6 },
+      { s: 'waste', x: -47, y: 150, rx: 7, ry: 60 }, { s: 'waste', x: 29, y: 170, rx: 5, ry: 70 }],
     trees: [[-6, 200, 5, 18, 1], { x0: -90, x1: -42, y0: 10, y1: 380, n: 85, h: [16, 24] }, { x0: 24, x1: 80, y0: 10, y1: 390, n: 85, h: [16, 24] }, { x0: -80, x1: 50, y0: 380, y1: 405, n: 22, h: [16, 22] }] },
   { id: 'au9', course: 'augusta', relief: 1, name: 'Holly', par: 4, seed: 853, bearing: 20, exposure: 1, bank: 1.5, tee: [0, 0], cup: [68, 350], bounds: [-80, 130, -20, 400],
     note: 'The closer: an uphill dogleg right through a chute of Georgia pines. Two bunkers sit on the left of the elbow; cut the corner and they are in play. The green is two-tiered, bunkers short-left and right, and the clubhouse sits beyond.',
@@ -1180,7 +1186,8 @@
       contour: [{ t: 'falsefront', h: .26 }, { t: 'crown', f: 2, s: 0, r: 5, h: .12 }] },
     layers: [{ s: 'bunker', x: -24, y: 248, rx: 7, ry: 5.5, a: .3 }, { s: 'bunker', x: -20, y: 262, rx: 7, ry: 6, a: .2 },
       { s: 'bunker', x: 52, y: 334, rx: 6.5, ry: 4.5, a: .3 }, { s: 'bunker', x: 80, y: 340, rx: 6, ry: 4.5, a: .2 },
-      { s: 'semi', x: 68, y: 350, rx: 20, ry: 18, a: .3, under: 1 }, { s: 'path', pts: [[-22, 6], [-28, 200], [10, 390]], w: 2.6 }],
+      { s: 'semi', x: 68, y: 350, rx: 20, ry: 18, a: .3, under: 1 }, { s: 'path', pts: [[-22, 6], [-28, 200], [10, 390]], w: 2.6 },
+      { s: 'waste', x: -41, y: 140, rx: 6.5, ry: 80 }, { s: 'waste', x: 45, y: 120, rx: 6, ry: 70 }],
     trees: [{ x0: -80, x1: -36, y0: 10, y1: 300, n: 90, h: [16, 26] }, { x0: 40, x1: 80, y0: 10, y1: 210, n: 55, h: [16, 26] }, { x0: -60, x1: 40, y0: 375, y1: 400, n: 22, h: [16, 22] }, { x0: 100, x1: 130, y0: 260, y1: 400, n: 36, h: [16, 24] }] },
 
   // The Lakes (course 'lakes'): the Eastlakes back nine, holes 10-18, par 37. Sydney sandbelt-meets-wetlands: bold bunkering, water on the par 5s, Botany Bay wind.
@@ -1401,6 +1408,41 @@
     'hp1', 'hp2', 'hp3', 'hp4', 'hp5', 'hp6', 'hp7', 'hp8', 'hp9'];
   // v8 Saltmarsh v2 (2026-11-13): from SM2_FROM the Daily and the Weekend draw the nine new Saltmarsh holes (smNv2) in place of sm1 to sm9.
   // New ids, so new boards and new personal bests; every day before SM2_FROM keeps the old holes, so its ranked replays still verify.
+  // swing-augusta-r2 (2026-12-02): Augusta to the Masters card, club for club. The traced holes were each scaled into the playable band on
+  // its own (0.77 to 1.04 of the real length), so #12 and #16 played a 5-6 iron and #5 a wedge. Scout's clubs (driver 199 m carry / 229 m
+  // total, 7 iron 129 m) are ~0.83 of a tour player's (300 yd driver, 172 yd 7 iron), so every hole is fitted to AUG_K x its Masters yardage:
+  // the same club in as on Sunday (8 iron at 12, driver and a mid iron at 1, 10, 11 and 18, a 3 wood to reach 13 and 15 in two).
+  // fitReal shortens the hole along its tee-to-cup axis only (the corridor keeps its width) and carries the green complex (everything within
+  // FIT_R0 m of the cup along that axis: creek, bridge, greenside bunkers, the azalea bank) through untouched, blending out to FIT_R1 m;
+  // bunkers keep their real size, a big pond or waste area keeps its edges where they fall.
+  // The same pass adds the realism round two: #12's diagonal green and the creek along its bank, #16's pond up the left and the green falling
+  // to it, #10's big fairway bunker, and pine-straw beds (waste) under the pines of the back nine.
+  // Par 5s at AUG_K5: a tour player reaches all four in two, Scout's good player needs a big drive and a 3 wood, so they stay a touch longer
+  // (0.90) to keep the lay-up a real choice and the four still in the Masters order (13, 15, 8, 2).
+  const AUG_K = .83, AUG_K5 = .9, YD = .9144, FIT_R0 = 38, FIT_R1 = 85;
+  const MASTERS = { auf1: 445, auf2: 585, auf3: 350, auf4: 240, auf5: 495, auf6: 180, auf7: 450, auf8: 570, auf9: 460, au1: 495, au2: 520, au3: 155, au4: 545, au5: 495, au6: 550, au7: 170, au8: 440, au9: 465 };
+  function fitReal(S0, target) { const c0 = S0.cup, ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    // along the tee-to-cup axis only (the tee is at 0, 0), so the widths across the hole (fairway to pines, the corridor) stay as traced
+    const C = Math.hypot(c0[0], c0[1]), ux = c0[0] / C, uy = c0[1] / C;
+    const once = k => { const A = a => k * a + (1 - k) * (1 - ss(FIT_R0, FIT_R1, Math.abs(a - C))) * (a - C), P = (x, y) => { const a = x * ux + y * uy, d = A(a) - a; return [x + d * ux, y + d * uy]; };
+      const r1 = v => Math.round(v * 10) / 10, Q = q => { const m = P(q[0], q[1]); return [r1(m[0]), r1(m[1])].concat(q.slice(2)); }, S = JSON.parse(JSON.stringify(S0));
+      const s1 = v => r1(A(v / uy) * uy);   // the profile is a section along y: map it where the tee-to-cup line crosses that y
+      const pos = o => { const m = P(o.x, o.y); o.x = r1(m[0]); o.y = r1(m[1]); };
+      const ell = o => { if (Math.max(o.rx, o.ry) <= 12) return pos(o); const ys = [P(o.x, o.y - o.ry)[1], P(o.x, o.y + o.ry)[1]], xs = [P(o.x - o.rx, o.y)[0], P(o.x + o.rx, o.y)[0]];   // a big pond or waste keeps its edges where they fall
+        o.x = r1((xs[0] + xs[1]) / 2); o.y = r1((ys[0] + ys[1]) / 2); o.rx = r1(Math.abs(xs[1] - xs[0]) / 2); o.ry = r1(Math.abs(ys[1] - ys[0]) / 2); };
+      S.cup = Q(S.cup); S.tee = Q(S.tee); for (const f of S.fair) f.pts = f.pts.map(Q);
+      { const [X0, X1, Y0, Y1] = S.bounds, C = [[X0, Y0], [X1, Y0], [X0, Y1], [X1, Y1], [X0, c0[1]], [X1, c0[1]], [c0[0], Y1]].map(q => P(...q));
+        S.bounds = [Math.floor(Math.min(...C.map(q => q[0]))), Math.ceil(Math.max(...C.map(q => q[0]))), Y0, Math.ceil(Math.max(...C.map(q => q[1])))]; }
+      for (const L of S.lift || []) { if (L.type === 'profile') L.pts = L.pts.map(q => [s1(q[0]), q[1]]); else if (L.pts) L.pts = L.pts.map(Q); if (L.x != null) pos(L); }
+      pos(S.green); for (const L of S.layers) { if (L.pts) L.pts = L.pts.map(Q); else if (L.s === 'semi' || L.s === 'bunker' || L.s === 'pot') pos(L); else ell(L); }
+      S.trees = (S.trees || []).map(t => { if (Array.isArray(t)) return Q(t); const C = [[t.x0, t.y0], [t.x1, t.y0], [t.x0, t.y1], [t.x1, t.y1]].map(q => P(...q)), o = Object.assign({}, t);
+        o.x0 = r1(Math.min(...C.map(q => q[0]))); o.x1 = r1(Math.max(...C.map(q => q[0]))); o.y0 = Math.max(0, r1(Math.min(...C.map(q => q[1])))); o.y1 = r1(Math.max(...C.map(q => q[1])));
+        o.n = Math.max(6, Math.round(t.n * ((o.x1 - o.x0) * (o.y1 - o.y0)) / ((t.x1 - t.x0) * (t.y1 - t.y0)))); return o; });   // the same density of pines
+      for (const k2 of ['blooms', 'bridges', 'straw']) if (S[k2]) S[k2].forEach(pos);
+      return S; };
+    let k = target / lenAlong(S0), S = once(k); for (let i = 0; i < 4; i++) { k *= target / lenAlong(S); S = once(k); } return S; }
+  for (let i = 0; i < SPECS.length; i++) { const S = SPECS[i], yd = MASTERS[S.id]; if (!yd) continue; const target = yd * YD * (S.par === 5 ? AUG_K5 : AUG_K);
+    const F = Math.abs(lenAlong(S) / target - 1) < .012 ? JSON.parse(JSON.stringify(S)) : fitReal(S, target); F.real = yd; F.traced = Math.round(lenAlong(S)); SPECS[i] = F; }
   // SM2_FROM must be a future Monday on or after the day this ships (a Daily changes only from a future Monday, VENUE-AUDIT.md)
   const SM2_FROM = '2026-11-09', POOL27B = POOL27.map(id => /^sm\d$/.test(id) ? id + 'v2' : id);
   // v9 the other courses' v2 holes, one Monday apart, so the four courses do not all change on one day. Each pool swaps a course's old ids for

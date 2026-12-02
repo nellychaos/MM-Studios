@@ -478,3 +478,10 @@ Each new prop type is one instanced or merged mesh per hole (about four extra dr
 - **Harness timing on a slow headless box**: `playtest.mjs` now plays the round on a time budget (6 min / 1,500 polls, a 120-stroke stop) instead of 80 polls, and reports polls, seconds, strokes, mode and hole if the round does not end. `tee-frame.test.mjs` waits for the address (aim, not busy) and then for the camera position + rotation and Scout's position to hold for 5 polls (1.5 s, up to 20 s) before measuring. Results: playtest 35 passed, 0 failed; tee framing (au3, au4, lk5, auf2, phone + desktop) 10 passed, 0 failed.
 - **Perf**: new `tools/swing/hole-perf.mjs` (draw calls, triangles, heap and scene counts per hole, phone and desktop tiers; budget swing callsMax 80). Its first run timed out at 5 min with no rows while the shared headless Chrome was busy with other jobs, so there are no numbers yet; run it on a quiet box: `node --experimental-websocket tools/swing/hole-perf.mjs --holes au3,au4,lk5,auf2`.
 - Tests: `test.js --quick` 1,750 passed, `--course lakes` 1,777 passed, 0 failed.
+
+## Augusta round 2 (2026-12-02): club-for-club lengths and realism
+
+All 18 Augusta holes are now the real scorecard x 0.83 (par 5s x 0.90), the ratio of Scout's clubs to a tour player's, so the club in
+matches the real one (#12 an 8 iron, #16 a 7 iron, driver and a mid or short iron on the long fours). Before/after table, the method
+(`fitReal` in holes.js), solver averages and the realism changes (#12's diagonal green and creek, #16's pond and slope, #10's bunker,
+pine straw, white sand): golf-v3/AUGUSTA.md.
