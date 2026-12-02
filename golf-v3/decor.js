@@ -7,7 +7,7 @@ const C = c => new THREE.Color(c);
 export const themeKey = H => { const q = typeof location !== 'undefined' ? (location.search.match(/[?&]theme=(\w+)/) || [])[1] : null;
   const cs = H.spec && COURSE_THEME[H.spec.course];
   return (q && THEMES[q]) ? q : (H.spec && H.spec.theme && THEMES[H.spec.theme]) ? H.spec.theme : THEMES[H.id] ? H.id : cs || 'home'; };
-const COURSE_THEME = { saltmarsh: 'saltmarsh', heron: 'heath', alpine: 'alpine', augusta: 'augusta', lakes: 'lakes' };
+const COURSE_THEME = { saltmarsh: 'saltmarsh', heron: 'heath', alpine: 'alpine', augusta: 'augusta', lakes: 'lakes', augusta_front: 'augusta', lakes_front: 'lakes' }; // v10c: the front nines wear their back nine's theme
 export const THEMES = {
   lakeside:  { mix: [.25, .6, .15], leaf: ['#D27434', '#E0A43C', '#5C8A44', '#4F7D3A', '#C9893A'], flowers: ['#FFFFFF', '#F4E27A', '#E7A3C4'], mark: 'boathouse', back: 'hills', shrub: '#3E6131' },
   gap:       { mix: [.8, .1, .1], leaf: ['#E0A43C', '#C9893A', '#3F6A3E'], flowers: ['#B9A6E8', '#FFFFFF'], mark: 'hut', back: 'peaks', shrub: '#3A5634', rocks: 60 },

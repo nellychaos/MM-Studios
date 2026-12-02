@@ -12,8 +12,10 @@ const COURSES = [
   { id: 'saltmarsh', name: 'Saltmarsh', sub: 'Coastal links', col: ['#6E9BB0', '#B3A766'] },
   { id: 'heron', name: 'Heron Pines', sub: 'Heathland', col: ['#9C5BA8', '#5E7A3A'] },
   { id: 'alpine', name: 'Arvenwald Golf Club', sub: 'Alpine valley', col: ['#3E5FC8', '#6FA04A'] },
-  { id: 'augusta', name: 'Augusta National', sub: 'Georgia parkland', col: ['#00563B', '#E8A0BF'] },
-  { id: 'lakes', name: 'The Lakes', sub: 'Sydney wetlands', col: ['#2A7A7A', '#E4D2A0'] }];
+  { id: 'augusta_front', name: 'Augusta National · Front 9', sub: 'Georgia parkland, holes 1-9', col: ['#00563B', '#F2C230'] },
+  { id: 'augusta', name: 'Augusta National · Back 9', sub: 'Georgia parkland, holes 10-18', col: ['#00563B', '#E8A0BF'] },
+  { id: 'lakes_front', name: 'The Lakes · Front 9', sub: 'Sydney sandbelt, holes 1-9', col: ['#2A7A7A', '#F0E2B4'] },
+  { id: 'lakes', name: 'The Lakes · Back 9', sub: 'Sydney wetlands, holes 10-18', col: ['#2A7A7A', '#E4D2A0'] }];
 const RAR = { common: '#B9BEC6', rare: '#5FA8FF', epic: '#B57CFF', legendary: '#F4C04A' };
 // personal bests (core/mm-studios-bests.js): one best per hole and pin, keyed to the hole's layout (its holes.js spec without the name
 // and note, plus the green version), so a redesigned hole starts fresh and a renamed one keeps its best. Range bests are kept apart.

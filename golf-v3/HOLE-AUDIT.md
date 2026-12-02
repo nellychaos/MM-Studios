@@ -347,6 +347,50 @@ Drops survey (tools/swing/drops-survey.mjs --holes my2v3,my2v2): my2v3, 120 drop
 
 Nelson, 2026-11-19: swap the new Granite Knoll in now. `MY3_FROM` moved from 2026-11-23 to Monday 2026-11-16, so my2v3 is in the Daily from today; rounds of 2026-11-16 to 2026-11-19 on The Tor (my2v2) no longer replay exactly.
 
+## v10c: Augusta National and The Lakes, the front nines (2026-12-02)
+
+Two more 9-hole courses, the real holes 1–9 of each club, so each club now has a Front 9 and a Back 9 in the picker (`Augusta National · Front 9` / `· Back 9`, `The Lakes · Front 9` / `· Back 9`). New courses `augusta_front` and `lakes_front`, new ids `auf1`–`auf9` and `lkf1`–`lkf9`, all eighteen in the `REAL_FROM` pool (Monday 2026-12-07; that pool is now 72 holes, POOL36B plus both nines of both clubs; every earlier pool is untouched). The front nines draw with the back nines' themes (`COURSE_THEME` in decor.js maps `augusta_front` to `augusta` and `lakes_front` to `lakes`; wildlife.js picks its birds from that theme key), so any later upgrade to those themes reaches all four nines.
+
+Geometry: the OSM `golf=hole` ways inside way 871993734 (Augusta: 854913181, 854915607, 854940639, 854940645, 854940652, 854940657, 854949697, 855188617, 854913182) and way 605447062 (The Lakes: 839606696–839606704), fetched from api.openstreetmap.org on 2026-12-02. Bearings are the real first-segment bearings; doglegs, cup offsets, bunkers, waste and water are the OSM shapes in each hole's frame, scaled with the hole (scale = Scout length / real length) and simplified to Scout ellipses and paths; greens are clamped to 13–16 m radii.
+
+### Augusta National front nine (course `augusta_front`, par 36: 4-5-4-3-4-3-4-5-4)
+
+Heights: the USGS 3DEP 1 m bare-earth DEM through EPQS (`epqs.nationalmap.gov/v1/json`, 2026-12-02), eight points on each OSM hole line from tee to pin and a ring 13 m from each pin (front, back, left, right). Each `profile` is the real section, its lowest point set to 1 m and its distances scaled with the hole; the elevation itself is not scaled. Green `tilt` and `tiers` follow the ring, eased (about a quarter of the real fall, 0.7 % at most, plus tiers and false fronts) so the fast greens stay puttable; the cup and every named pin read under 3 %. `relief: 1` on auf1, auf2, auf4, auf6, auf8 and auf9. Fast greens, white sand, pine-straw waste, Georgia pines. The raw samples are in `audit/augusta-front-usgs-1m.json`.
+
+| Id | Real hole | Par | Length | Tee (m) | Pin (m) | USGS tee to pin | Low–high on the line | Scout tee to cup | Green ring (back−front / right−left, m) | Character |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| auf1 | 1 Tea Olive | 4 | 364 m (409 m real) | 97.10 | 100.90 | **+3.8 m** | 89.5–100.9 m (11.4 m) | +0.9 m | +1.04 / +0.13 | Valley off the tee, uphill to a raised back-to-front green; big bunker right of the drive, bunker short left |
+| auf2 | 2 Pink Dogwood | 5 | 468 m (531 m real) | 100.56 | 73.49 | **-27.1 m** | 73.5–100.6 m (27.1 m) | -28.6 m | +0.39 / -1.02 | Highest tee, 27 m downhill dogleg left; fairway bunker right, huge bunkers front left and right of the green |
+| auf3 | 3 Flowering Peach | 4 | 299 m (315 m real) | 73.49 | 78.26 | **+4.8 m** | 71.5–78.3 m (6.8 m) | +3.2 m | +0.28 / +1.10 | Short strategic four: cluster of four fairway bunkers left, narrow raised green falling right to left, bunker left |
+| auf4 | 4 Flowering Crab Apple | 3 | 185 m (223 m real) | 82.80 | 73.86 | **-8.9 m** | 71.3–82.8 m (11.5 m) | -10.0 m | +1.55 / +0.82 | Long three from a high tee, 9 m down to a raised two-tier green; two deep front bunkers |
+| auf5 | 5 Magnolia | 4 | 375 m (452 m real) | 75.97 | 77.11 | **+1.1 m** | 71.0–77.3 m (6.3 m) | -0.6 m | +0.64 / -0.07 | Uphill dogleg left; twin deep fairway bunkers in the left corner, two-level green, bunker long |
+| auf6 | 6 Juniper | 3 | 158 m (170 m real) | 76.31 | 69.00 | **-7.3 m** | 64.9–76.3 m (11.4 m) | -7.9 m | +1.29 / +1.08 | Elevated tee across the valley to a big multi-tier green; bunker front left, the 16th pond right of the tee |
+| auf7 | 7 Pampas | 4 | 350 m (410 m real) | 71.18 | 75.64 | **+4.5 m** | 69.1–75.6 m (6.5 m) | +2.2 m | +2.63 / -0.04 | Tight pine chute, short iron up to a shallow raised green ringed by five bunkers |
+| auf8 | 8 Yellow Jasmine | 5 | 468 m (524 m real) | 77.91 | 96.89 | **+19.0 m** | 75.8–96.9 m (21.0 m) | +18.4 m | +0.59 / -0.19 | 19 m uphill par 5; bunker right of the drive, no greenside bunkers: mounds and a punchbowl green |
+| auf9 | 9 Carolina Cherry | 4 | 367 m (426 m real) | 99.89 | 92.68 | **-7.2 m** | 86.2–99.9 m (13.7 m) | -8.8 m | +1.30 / -0.26 | Downhill drive, dogleg left, steep climb to a three-tier back-to-front green; two bunkers short left |
+
+(The Scout tee to cup column is the built hole, tee pad and green included; the tee pad and the rising ground off the fairway add a metre or two at the tee.)
+
+### The Lakes front nine (course `lakes_front`, par 35: 4-4-4-4-4-4-3-5-3)
+
+OSM routings of The Lakes Golf Club holes 1–9 with new Sydney names (unique under `names-check`). Medium greens, pale kikuyu, bold pale sand and sandy waste, `rumple` dune ground (and a dune `ridge` on 5), `exposure` 1.25–1.5 for the Botany Bay wind.
+
+| Id | Name | Par | Length | Character (real hole) |
+| --- | --- | --- | --- | --- |
+| lkf1 | Millpond | 4 | 330 m (357 m real) | Hole 1: dogleg left round the lake (OSM water way 943158198 hugs the left of the drive); sandy waste right, ringed green |
+| lkf2 | Kikuyu | 4 | 355 m (399 m real) | Hole 2: straight into the dunes, carry over sandy waste, bunkers both sides of the landing, cross bunker 45 m short, pond far left |
+| lkf3 | Wattle | 4 | 381 m (441 m real) | Hole 3: longest front-nine four, dogleg right; waste left, bunker inside the corner, open-fronted green |
+| lkf4 | Grevillea | 4 | 316 m (347 m real) | Hole 4: carry over a sandy blowout, dogleg left round a big corner waste, green bunkered front left, left and long |
+| lkf5 | Bottlebrush | 4 | 335 m (362 m real) | Hole 5: dune ridge and waste left, kink right past an inside-corner bunker, green bunkered all round |
+| lkf6 | Saltbush | 4 | 296 m (321 m real) | Hole 6: short four, sandy waste off the tee and down the left of the dogleg, small green with sand three sides |
+| lkf7 | Sandstone | 3 | 150 m (160 m real) | Hole 7: uphill mid iron over a broad sweep of sandy waste, bunkers short and right |
+| lkf8 | Serpentine | 5 | 457 m (501 m real) | Hole 8: snaking par 5, sandy waste left (three patches) and the OSM pond right (way 838421767), cross bunker short of the green |
+| lkf9 | Flight Path | 3 | 160 m (160 m real) | Hole 9: the most exposed tee (exposure 1.5), long iron over a waste band to a green bunkered on every side |
+
+### Names and checks
+
+Augusta keeps the club's own names. `tools/names-check.js` gains `dogwood`, `flowering` and `tea` as documented official-name shares (Pink / White Dogwood, Flowering Peach / Flowering Crab Apple, Tea Olive / The Vicarage Tea Interval), like `fir`, and reads `X · Front 9` and `X · Back 9` as two nines of one course name. The Lakes front-nine names (Millpond, Kikuyu, Wattle, Grevillea, Bottlebrush, Saltbush, Sandstone, Serpentine, Flight Path) share no word with any other name. names-check: the same 6 legacy word shares as on main, 0 new; 8 courses, 109 holes.
+
 ## v10: Augusta National and The Lakes (2026-12-01)
 
 Two new 9-hole courses, both traced from OpenStreetMap geometry (official map API; way 871993734 Augusta National, way 605447062 The Lakes Golf Club, Eastlakes) and authored as idiomatic Scout Swing SPECS. Lengths are scaled into the playable/solver bands (par 3 120–190 m, par 4 270–400 m, par 5 430–520 m) while keeping each hole's short/medium/long rhythm. Historical ranked pools are unchanged; both courses join the Daily and the Weekend from Monday 2026-12-07 (`REAL_FROM`).

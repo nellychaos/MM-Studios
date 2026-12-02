@@ -223,7 +223,7 @@ The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names
 | Hillside | hole (Arvenwald Golf Club v2, par 4) | Swing | |
 | Pulpit | hole (Arvenwald Golf Club v2, par 3) | Swing | |
 | Couloir | hole (Arvenwald Golf Club v2, par 5) | Swing | |
-| Augusta National | course (Georgia parkland, back nine) | Swing | |
+| Augusta National · Back 9 | course (Georgia parkland, back nine; the course name is Augusta National) | Swing | |
 | Camellia | hole (Augusta National, par 4) | Swing | |
 | White Dogwood | hole (Augusta National, par 4) | Swing | |
 | Golden Bell | hole (Augusta National, par 3) | Swing | |
@@ -233,7 +233,7 @@ The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names
 | Redbud | hole (Augusta National, par 3) | Swing | |
 | Nandina | hole (Augusta National, par 4) | Swing | |
 | Holly | hole (Augusta National, par 4) | Swing | |
-| The Lakes | course (Sydney wetlands, back nine) | Swing | |
+| The Lakes · Back 9 | course (Sydney wetlands, back nine; the course name is The Lakes) | Swing | |
 | Paperbark | hole (The Lakes, par 4) | Swing | |
 | Botany Lake | hole (The Lakes, par 5) | Swing | |
 | Sandbelt Run | hole (The Lakes, par 4) | Swing | |
@@ -243,6 +243,26 @@ The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names
 | Southerly | hole (The Lakes, par 4) | Swing | |
 | Double Crossing | hole (The Lakes, par 5) | Swing | |
 | Kingfisher | hole (The Lakes, par 3) | Swing | |
+| Augusta National · Front 9 | course (Georgia parkland, front nine; the course name is Augusta National) | Swing | |
+| Tea Olive | hole (Augusta National front nine, par 4) | Swing | |
+| Pink Dogwood | hole (Augusta National front nine, par 5) | Swing | |
+| Flowering Peach | hole (Augusta National front nine, par 4) | Swing | |
+| Flowering Crab Apple | hole (Augusta National front nine, par 3) | Swing | |
+| Magnolia | hole (Augusta National front nine, par 4) | Swing | |
+| Juniper | hole (Augusta National front nine, par 3) | Swing | |
+| Pampas | hole (Augusta National front nine, par 4) | Swing | |
+| Yellow Jasmine | hole (Augusta National front nine, par 5) | Swing | |
+| Carolina Cherry | hole (Augusta National front nine, par 4) | Swing | |
+| The Lakes · Front 9 | course (Sydney sandbelt, front nine; the course name is The Lakes) | Swing | |
+| Millpond | hole (The Lakes front nine, par 4) | Swing | |
+| Kikuyu | hole (The Lakes front nine, par 4) | Swing | |
+| Wattle | hole (The Lakes front nine, par 4) | Swing | |
+| Grevillea | hole (The Lakes front nine, par 4) | Swing | |
+| Bottlebrush | hole (The Lakes front nine, par 4) | Swing | |
+| Saltbush | hole (The Lakes front nine, par 4) | Swing | |
+| Sandstone | hole (The Lakes front nine, par 3) | Swing | |
+| Serpentine | hole (The Lakes front nine, par 5) | Swing | |
+| Flight Path | hole (The Lakes front nine, par 3) | Swing | |
 
 ### Club brand marks
 

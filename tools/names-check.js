@@ -8,7 +8,9 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), MAX_STEM = 2;
 const STEMS = ['bun', 'hop', 'hare', 'rabbit', 'carrot', 'warren', 'burrow', 'nibbl', 'grass', 'paw', 'whisk', 'ear', 'fluff', 'snout', 'graz', 'lettuce', 'clover', 'thump'];
 const IGNORE = new Set(['mp', 'pro', 'de', 'ms', 'ab', 'red', 'white', 'the', 'and', 'of']); // model codes, particles and colours
-const SHARE_OK = new Set(['fir']); // official Augusta hole 'Chinese Fir' (Nelson 2026-12-01) shares fir with the shipped Fir Corner
+const SHARE_OK = new Set(['fir', 'dogwood', 'flowering', 'tea']); // official Augusta hole names (Nelson 2026-12-01 and 12-02): 'Chinese Fir' shares fir with the shipped Fir Corner;
+// the front nine's Pink Dogwood (White Dogwood), Flowering Peach and Flowering Crab Apple, and Tea Olive (The Vicarage Tea Interval) are the club's own names
+const nine = n => n.replace(/\s*·\s*(Front|Back) 9$/i, ''); // v10c: 'Augusta National · Front 9' and '· Back 9' are two nines of one course, one name
 
 const args = process.argv.slice(2), src = [path.join(ROOT, 'smash'), path.join(ROOT, 'sixes'), path.join(ROOT, 'golf-v3')];
 for (let i = 0; i < args.length; i++) if (args[i] === '--src') src.push(path.resolve(args[++i]));
@@ -21,7 +23,7 @@ const rows = fs.readFileSync(path.join(ROOT, 'NAMES.md'), 'utf8').split('\n')
 
 let fails = 0, warns = 0;
 const fail = m => { fails++; console.log('FAIL ' + m); }, warn = m => { warns++; console.log('WARN ' + m); }, pass = m => console.log('PASS ' + m);
-const words = n => n.toLowerCase().split(/[\s-]+/).filter(w => w && !/^\d+$/.test(w) && !IGNORE.has(w));
+const words = n => nine(n).toLowerCase().split(/[\s-]+/).filter(w => w && !/^\d+$/.test(w) && !IGNORE.has(w));
 
 // 1. no two names the same
 const seen = new Map(); rows.forEach(r => { const k = r.name.toLowerCase(); seen.set(k, (seen.get(k) || []).concat(r)); });
@@ -34,9 +36,9 @@ const byWord = new Map();
 rows.forEach(r => new Set(words(r.name)).forEach(w => byWord.set(w, (byWord.get(w) || []).concat(r))));
 let shared = 0;
 for (const [w, rs] of byWord) {
-  const names = [...new Set(rs.map(r => r.name))]; if (names.length < 2) continue;
+  const names = [...new Set(rs.map(r => nine(r.name)))]; if (names.length < 2) continue;
   if (rs.every(r => r.brand && r.brand.toLowerCase() === w) && new Set(rs.map(r => r.brand.toLowerCase())).size === 1) continue;
-  if (SHARE_OK.has(w)) continue; // a documented official-name clash (Chinese Fir / Fir Corner)
+  if (SHARE_OK.has(w)) continue; // a documented official-name clash (Augusta's own hole names)
   shared++; fail(`the word "${w}" is in ${names.length} names: ${names.join(', ')}`);
 }
 if (!shared) pass('no word is shared by two names');
