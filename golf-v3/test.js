@@ -31,7 +31,7 @@ T('surfaces', () => { const need = ['tee', 'fairway', 'semi', 'rough', 'fescue',
 T('labels match the hollow', () => { let n = 0, wall = 0, gr = 0, ex = []; const t0 = Date.now();
   for (const s of HO.SPECS) for (const pin of [''].concat(HO.PIN_KEYS)) { const id = s.id + (pin ? '@' + pin : ''), H = HO.hole(id);
     for (const L of s.layers) { if ((L.s !== 'pot' && L.s !== 'bunker') || L.x == null) continue; const R = Math.max(L.rx, L.ry) * 1.4 + 1.5;
-      for (let x = L.x - R; x <= L.x + R; x += .2) for (let y = L.y - R; y <= L.y + R; y += .2) { const sf = H.surf(x, y); let d = 0, lip = 0; n++;
+      for (let x0 = L.x - R; x0 <= L.x + R; x0 += .2) for (let y0 = L.y - R; y0 <= L.y + R; y0 += .2) { const x = Math.round(x0 * 1e6) / 1e6, y = Math.round(y0 * 1e6) / 1e6, sf = H.surf(x, y); let d = 0, lip = 0; n++; // the lattice rounded to 1 µm: += .2 drifts (17.99999999999997), and a point that far off a cell edge read the 0.5 m label cell and the 0.25 m nodes on opposite sides of it
         for (const q of H.nodesAt(x, y)) { const c = H.carveAt(q[0], q[1]); d = Math.max(d, c.depth); lip = Math.max(lip, c.lip); }
         if (d > .02 && sf !== 'pot' && sf !== 'bunker' && sf !== 'water' && sf !== 'ob') { wall++; if (ex.length < 3) ex.push(`${id} ${x.toFixed(1)},${y.toFixed(1)} ${sf} carved ${(d * 100).toFixed(0)} cm`); }
         if ((sf === 'green' || sf === 'fringe') && (d > .02 || lip > .02)) { gr++; if (ex.length < 3) ex.push(`${id} ${x.toFixed(1)},${y.toFixed(1)} ${sf} on a ${d > .02 ? 'pit' : 'lip'}`); } } } }
@@ -46,7 +46,7 @@ T('lie changes the shot', () => { const h = HO.hole('narrows'), c = SIM.CLUBS.fi
   for (const lie of ['fairway', 'rough', 'fescue']) d[lie] = SIM.shoot(h, h.tee, 0, c, 1, 0, 0, [0, 0], { still: true, lie }).carry; ok(d.fairway > d.rough && d.rough > d.fescue, 'carry by lie ' + JSON.stringify(d)); });
 T('holes', () => { const R = { 3: [120, 190], 4: [270, 400] /* v4: 270 lets sm7 Kettle be a drivable short four */, 5: [430, 520] }; ok(HO.SPECS.length >= 9, '9 holes');
   for (const p of [3, 4, 5]) ok(HO.SPECS.filter(s => s.par === p).length >= 3, '3 of par ' + p);
-  for (const s of HO.SPECS) { const h = HO.hole(s.id); ok(h.length >= R[s.par][0] && h.length <= R[s.par][1], s.id + ' length ' + h.length);
+  for (const s of HO.SPECS) { const h = HO.hole(s.id), r = s.real ? [R[s.par][0] * .8, R[s.par][1] * 1.1] : R[s.par]; ok(h.length >= r[0] && h.length <= r[1], s.id + ' length ' + h.length); // swing-augusta-r2: a hole fitted to its real scorecard (s.real; 'v10 real courses' checks the fit) may sit a little outside the designed range (Augusta #3 266 m, #12 118 m)
     ok(h.surf(...h.tee) === 'tee', s.id + ' tee surface'); ok(h.surf(...h.cup) === 'green', s.id + ' cup on green');
     const g = h.grad(...h.cup); ok(Math.hypot(...g) <= .06, s.id + ' cup slope ' + Math.hypot(...g).toFixed(3));
     let mx = 0; const [X0, X1, Y0, Y1] = h.bounds; for (let x = X0; x < X1; x += 3) for (let y = Y0; y < Y1; y += 3) mx = Math.max(mx, Math.abs(h.h(x, y))); ok(mx < (s.relief ? 130 : 20), s.id + (s.relief ? ' relief elevation ' : ' moderate elevation ') + mx.toFixed(1)); } });
