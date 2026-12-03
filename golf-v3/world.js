@@ -170,13 +170,14 @@ void main(){ vec3 q = position + vec3(sin(uTime * .3 + aP) * 1.5 + uTime * .4, s
   MOODS.links = { zen: '#3A6EB4', mid: '#86AAD0', hor: '#D6DEE2', haze: '#D2DADC', lit: '#FFFFFF', shade: '#8E9CA8', cover: .55, cirrus: .4, shaft: .8, near: 200, far: 1300, cs: .26 };
   MOODS.mountain = { zen: '#1E5AC6', mid: '#5E9AE6', hor: '#CFE3F2', haze: '#D3E3EE', lit: '#FFFFFF', shade: '#98AECA', cover: .3, cirrus: .8, shaft: .45, near: 280, far: 1900, cs: .2 };   // v6 alpine: crisp, deep blue, a long clear view
   MOODS.heath = { zen: '#3B74C2', mid: '#8AB2DC', hor: '#EADFCB', haze: '#E2D9C6', lit: '#FFF6E6', shade: '#B9AEA2', cover: .3, cirrus: .8, shaft: .7, near: 150, far: 1000, cs: .12 };
+  MOODS.pacific = { zen: '#1F64C4', mid: '#62A0E0', hor: '#CFE2EE', haze: '#D2E1EA', lit: '#FFFDF6', shade: '#93A9BE', cover: .2, cirrus: .6, shaft: .5, near: 240, far: 1600, cs: .14 };   // v11 Pebble Beach: bright Monterey sun, a pale marine haze on the horizon
   MOODS.park = { zen: '#2A6AD0', mid: '#7AACE0', hor: '#D8ECDA', haze: '#D4E4D0', lit: '#FFF8E8', shade: '#A8BCAA', cover: .25, cirrus: .6, shaft: .45, near: 200, far: 1400, cs: .14 };   // v10 Augusta: lush Georgia parkland, a soft green horizon
   const HM = { lakeside: 'alpine', gap: 'dramatic', dunes: 'hazy', dogleg: 'hazy', narrows: 'dramatic', ridge: 'alpine', longwater: 'hazy', creek: 'dramatic', home: 'alpine' };
   world.setMood = id => { const MK = HM[id] || (THEMES[id] && THEMES[id].mood) || 'alpine', md = MOODS[MK], mid = sky.time === 'midday' || !sky.time, cv = Math.max(WE.cover || 0, md.cover);
     if (mid) { SU.uZen.value.copy(desat(md.zen)); SU.uMid.value.copy(desat(md.mid)); SU.uHor.value.copy(desat(md.hor)); SU.uHaze.value.copy(desat(md.haze)); SU.uCLit.value.copy(C(md.lit)); SU.uCShade.value.copy(desat(md.shade)); }
     SU.uCover.value = Math.min(.8, cv); SU.uCirrus.value = md.cirrus * (1 - (WE.cover || 0)); SU.uShaft.value = md.shaft; U.uCloud.value = md.cs * (.5 + cv);
     const f = S.fog; if (mid) { f.color.copy(desat(md.haze)); const k = Math.max(.35, WE.fogMul); f.near = md.near * k; f.far = (world.farRing ? Math.max(md.far, 2900) : md.far) * k; f._n = [f.near, f.far]; }
-    for (let k = 0; k < 3; k++) { const h = world['hill' + k]; if (h) h.visible = !world.farRing && !(THEMES[id] && (THEMES[id].back === 'cliffs' || THEMES[id].back === 'sea')); if (h) h.material.color.copy(desat(h.userData.base)).lerp(SU.uHaze.value, .3 + k * .2); }
+    for (let k = 0; k < 3; k++) { const h = world['hill' + k]; if (h) h.visible = !world.farRing && !(THEMES[id] && (THEMES[id].back === 'cliffs' || THEMES[id].back === 'sea' || THEMES[id].back === 'pacific')); if (h) h.material.color.copy(desat(h.userData.base)).lerp(SU.uHaze.value, .3 + k * .2); }
     { // v4-art2: per-course grade: light colour, fill and exposure (Saltmarsh: cool silver sea light; Heron Pines: warm, soft late-morning gold)
       const LB = world._lb || (world._lb = { sc: sun.color.clone(), si: sun.intensity, hs: HEMI.color.clone(), hg: HEMI.groundColor.clone(), hi: HEMI.intensity, ex: renderer.toneMappingExposure });
       const GR = { links: { sun: '#E8F0FF', sk: .22, si: 1.04, hs: '#B8D0E6', hk: .3, hg: '#6E7458', gk: .25, hi: 1.02, ex: 1.02, vig: 'rgba(18,38,58,.24)' },
@@ -472,7 +473,8 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
   H.wMesh = { rim: [], deep: [] };
   { const WK = H.spec.layers.map((L, k) => L.s === 'water' ? k : -1).filter(k => k >= 0);
     if (WK.length) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-      for (const k of WK) { const L = H.spec.layers[k], P = L.pts || [[L.x, L.y]], m = L.pts ? L.w * 1.6 + 4 : Math.max(L.rx, L.ry) * 1.9 + 3; for (const p of P) { x0 = Math.min(x0, p[0] - m); x1 = Math.max(x1, p[0] + m); y0 = Math.min(y0, p[1] - m); y1 = Math.max(y1, p[1] + m); } }
+      for (const k of WK) { const L = H.spec.layers[k], P = L.pts || L.poly || [[L.x, L.y]], m = L.pts ? L.w * 1.6 + 4 : L.poly ? 4 : Math.max(L.rx, L.ry) * 1.9 + 3; for (const p of P) { x0 = Math.min(x0, p[0] - m); x1 = Math.max(x1, p[0] + m); y0 = Math.min(y0, p[1] - m); y1 = Math.max(y1, p[1] + m); } }
+      if (WK.some(k => H.spec.layers[k].poly)) { const [BX0, BX1, BY0, BY1] = H.bounds; x0 = Math.max(x0, BX0 - 70); x1 = Math.min(x1, BX1 + 70); y0 = Math.max(y0, BY0 - 70); y1 = Math.min(y1, BY1 + 70); }   // v11 Pebble Beach: the sea outline runs far out; the drawn water stops 70 m past the bounds (the backdrop sea beyond)
       const area = (x1 - x0) * (y1 - y0), st = WLOW ? 2 : area > 30000 ? 1.5 : 1.2, nx = Math.ceil((x1 - x0) / st) + 1, ny = Math.ceil((y1 - y0) / st) + 1;
       const wet = (x, y) => { for (const k of WK) if (H.wE(k, x, y) < 1) return true; return false; };
       const IN = new Uint8Array(nx * ny); for (let j = 0; j < ny; j++) { for (let i = 0; i < nx; i++) IN[j * nx + i] = wet(x0 + i * st, y0 + j * st) ? 1 : 0; if ((j & 7) === 7) yield; }
@@ -493,7 +495,7 @@ ${WLOW ? '' : 'sp += pow(nh, 2200.) * smoothstep(.6, .9, h0) * 6. * g * far;'}  
       // swing-props: the kind of each water (aK: x a pond, y a stream; neither: a lake). A stream is a line of water on the bed of its valley (or a
       // narrow line with no set level); a pond is still water under 1500 square metres; the rest are lakes
       const KIND = {}; for (const k of WK) { const L = H.spec.layers[k]; let len = 0; if (L.pts) for (let i = 1; i < L.pts.length; i++) len += Math.hypot(L.pts[i][0] - L.pts[i - 1][0], L.pts[i][1] - L.pts[i - 1][1]);
-        const stream = !!L.pts && (L.level === 'bed' || (L.level == null && L.w <= 12)), area = L.pts ? L.w * len : Math.PI * L.rx * L.ry; KIND[k] = stream ? [0, 1] : area < 1500 ? [1, 0] : [0, 0]; }   // swing-atmosphere: the sea's cells, and the way out to sea (up the distance)
+        const stream = !!L.pts && (L.level === 'bed' || (L.level == null && L.w <= 12)), area = L.pts ? L.w * len : L.poly ? 1e9 : Math.PI * L.rx * L.ry; KIND[k] = stream ? [0, 1] : area < 1500 ? [1, 0] : [0, 0]; }   // swing-atmosphere: the sea's cells, and the way out to sea (up the distance)
       yield; for (let n = 0; n < V.length; n++) { if ((n & 127) === 127) yield; let sea = false; for (const k of SK) if (H.wE(k, px[n], py[n]) < 1.15) { sea = true; SA[n] = 1; break; }
         let kk = -1; if (!sea) for (const k of WK) { const L = H.spec.layers[k]; if (L.pts && H.wE(k, px[n], py[n]) < 1.15) { const fl = H.wFlow(k, px[n], py[n]); F[n * 2] = fl[0]; F[n * 2 + 1] = fl[1]; kk = k; break; } }
         if (!sea && WK2) { if (kk < 0) { if (WK.length === 1) kk = WK[0]; else { let be = 1e9; for (const k of WK) { const e = H.wE(k, px[n], py[n]); if (e < be) { be = e; kk = k; } if (e < 1) break; } } }   // the water this vertex is in (the first that holds it)

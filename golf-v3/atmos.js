@@ -28,7 +28,7 @@ float aN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
 float segD(vec3 p, vec3 a, vec3 b){ vec3 ab = b - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0., 1.); return length(p - a - ab * t); }
 `;
 const courseOf = H => (H && H.spec && H.spec.course) || 'scout';
-const isSea = (H, L) => courseOf(H) === 'saltmarsh' && typeof L.level === 'number' && L.level <= -1;   // the sea and the estuary (sm1v2 ... sm9v2)
+const isSea = (H, L) => (courseOf(H) === 'saltmarsh' || !!L.poly) && typeof L.level === 'number' && L.level <= -1;   // v11: and the Pacific at Pebble Beach (a polygon sea)   // the sea and the estuary (sm1v2 ... sm9v2)
 export { isSea };
 
 // what each surface grows: [height lo, hi (m), width scale, tufts per 4 x 4 m cell]

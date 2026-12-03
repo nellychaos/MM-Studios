@@ -17,12 +17,15 @@ const COURSES = [
   { id: 'augusta_front', name: 'Augusta National · Front 9', sub: 'Georgia parkland, holes 1-9', col: ['#00563B', '#F2C230'], group: 'augusta' },
   { id: 'augusta', name: 'Augusta National · Back 9', sub: 'Georgia parkland, holes 10-18', col: ['#00563B', '#E8A0BF'], group: 'augusta', start: 10 },
   { id: 'lakes_front', name: 'The Lakes · Front 9', sub: 'Sydney sandbelt, holes 1-9', col: ['#2A7A7A', '#F0E2B4'], group: 'lakes' },
-  { id: 'lakes', name: 'The Lakes · Back 9', sub: 'Sydney wetlands, holes 10-18', col: ['#2A7A7A', '#E4D2A0'], group: 'lakes', start: 10 }];
+  { id: 'lakes', name: 'The Lakes · Back 9', sub: 'Sydney wetlands, holes 10-18', col: ['#2A7A7A', '#E4D2A0'], group: 'lakes', start: 10 },
+  { id: 'pebble_front', name: 'Pebble Beach · Front 9', sub: 'Monterey cliffs, holes 1-9', col: ['#1E5E7E', '#E8DEC2'], group: 'pebble' },
+  { id: 'pebble', name: 'Pebble Beach · Back 9', sub: 'Carmel Bay, holes 10-18', col: ['#1E5E7E', '#7CAE4E'], group: 'pebble', start: 10 }];
 // the real 18-hole courses (Nelson 2026-12-02): one card each in Free play with Front 9, Back 9 and Full 18 (holes 1-9 then 10-18 in one round,
-// par 72, Out / In / Total on the card). ?mode=augusta18 / lakes18 opens a Full 18 straight away
+// par 72, Out / In / Total on the card). ?mode=augusta18 / lakes18 / pebble18 opens a Full 18 straight away
 const GROUPS = [
   { id: 'augusta', name: 'Augusta National', sub: 'Georgia parkland', col: ['#00563B', '#F2C230'], front: 'augusta_front', back: 'augusta' },
-  { id: 'lakes', name: 'The Lakes', sub: 'Sydney sandbelt and wetlands', col: ['#2A7A7A', '#F0E2B4'], front: 'lakes_front', back: 'lakes' }];
+  { id: 'lakes', name: 'The Lakes', sub: 'Sydney sandbelt and wetlands', col: ['#2A7A7A', '#F0E2B4'], front: 'lakes_front', back: 'lakes' },
+  { id: 'pebble', name: 'Pebble Beach Golf Links', sub: 'Monterey Peninsula, on the Pacific', col: ['#1E5E7E', '#E8DEC2'], front: 'pebble_front', back: 'pebble' }];   // v11: ?mode=pebble18
 // Amen Corner: Augusta's 11th, 12th and 13th (au2 White Dogwood, au3 Golden Bell, au4 Azalea; par 4-3-5 = 12) as a 3-hole challenge.
 // ?mode=amen opens it; the share ends with that link so a friend plays the same three holes
 const AMEN = { ids: ['au2', 'au3', 'au4'], label: 'Amen Corner', start: 11 };

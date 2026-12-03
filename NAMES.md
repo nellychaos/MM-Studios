@@ -263,6 +263,26 @@ The courses are in `golf-v3/ui/ui.js` and the holes in `golf-v3/holes.js`; names
 | Sandstone | hole (The Lakes front nine, par 3) | Swing | |
 | Serpentine | hole (The Lakes front nine, par 5) | Swing | |
 | Flight Path | hole (The Lakes front nine, par 3) | Swing | |
+| Pebble Beach · Front 9 | course (Monterey Peninsula, front nine; the course name is Pebble Beach Golf Links) | Swing | |
+| Del Monte | hole (Pebble Beach front nine, par 4) | Swing | |
+| Barranca | hole (Pebble Beach front nine, par 5) | Swing | |
+| Ocean Glimpse | hole (Pebble Beach front nine, par 4) | Swing | |
+| Stillwater | hole (Pebble Beach front nine, par 4) | Swing | |
+| Bluff | hole (Pebble Beach front nine, par 3) | Swing | |
+| Arrowhead Point | hole (Pebble Beach front nine, par 5) | Swing | |
+| Pacific Drop | hole (Pebble Beach front nine, par 3) | Swing | |
+| Chasm | hole (Pebble Beach front nine, par 4) | Swing | |
+| Carmel | hole (Pebble Beach front nine, par 4) | Swing | |
+| Pebble Beach · Back 9 | course (Carmel Bay, back nine; the course name is Pebble Beach Golf Links) | Swing | |
+| Surfline | hole (Pebble Beach back nine, par 4) | Swing | |
+| Inland | hole (Pebble Beach back nine, par 4) | Swing | |
+| Shallows | hole (Pebble Beach back nine, par 3) | Swing | |
+| Sidehill | hole (Pebble Beach back nine, par 4) | Swing | |
+| Uphill Haul | hole (Pebble Beach back nine, par 5) | Swing | |
+| Monterey | hole (Pebble Beach back nine, par 4) | Swing | |
+| Arroyo | hole (Pebble Beach back nine, par 4) | Swing | |
+| Hourglass | hole (Pebble Beach back nine, par 3) | Swing | |
+| Seawall | hole (Pebble Beach back nine, par 5) | Swing | |
 
 ### Club brand marks
 

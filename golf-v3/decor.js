@@ -7,7 +7,7 @@ const C = c => new THREE.Color(c);
 export const themeKey = H => { const q = typeof location !== 'undefined' ? (location.search.match(/[?&]theme=(\w+)/) || [])[1] : null;
   const cs = H.spec && COURSE_THEME[H.spec.course];
   return (q && THEMES[q]) ? q : (H.spec && H.spec.theme && THEMES[H.spec.theme]) ? H.spec.theme : THEMES[H.id] ? H.id : cs || 'home'; };
-const COURSE_THEME = { saltmarsh: 'saltmarsh', heron: 'heath', alpine: 'alpine', augusta: 'augusta', lakes: 'lakes', augusta_front: 'augusta', lakes_front: 'lakes' }; // v10c: the front nines wear their back nine's theme
+const COURSE_THEME = { saltmarsh: 'saltmarsh', heron: 'heath', alpine: 'alpine', augusta: 'augusta', lakes: 'lakes', augusta_front: 'augusta', lakes_front: 'lakes', pebble_front: 'pebble', pebble: 'pebble' }; // v11: both Pebble Beach nines wear the 'pebble' theme // v10c: the front nines wear their back nine's theme
 export const THEMES = {
   lakeside:  { mix: [.25, .6, .15], leaf: ['#D27434', '#E0A43C', '#5C8A44', '#4F7D3A', '#C9893A'], flowers: ['#FFFFFF', '#F4E27A', '#E7A3C4'], mark: 'boathouse', back: 'hills', shrub: '#3E6131' },
   gap:       { mix: [.8, .1, .1], leaf: ['#E0A43C', '#C9893A', '#3F6A3E'], flowers: ['#B9A6E8', '#FFFFFF'], mark: 'hut', back: 'peaks', shrub: '#3A5634', rocks: 60 },
@@ -37,6 +37,9 @@ export const THEMES = {
   lakes: { mix: [.35, .4, .25], leaf: ['#7A8A5E', '#8E9A6C', '#6C7C52', '#A3A276'], pine: [.2, .22, .18], flowers: ['#E8C547', '#FFFFFF', '#C7A05A', '#D8503C'], mark: 'hut', marks: { lk9: 'modernclub', lkf1: 'modernclub', lk2: 'boathouse' }, clubAt: { lk9: 'green' }, skyline: 1, back: 'hills', shrub: '#5C6B2E', rocks: 8,   // swing-landmarks-audio: a modern timber and glass clubhouse (1st tee, 18th green) and a far Sydney skyline
     reeds: 1, reedC: ['#6E8A40', '#9C9A58', '#B4A866'], blooms: ['#D8503C', '#E8C547'], stone: ['#C9B48E', '#DCCAA4', '#B09A74'],   // v10b: dense wetland reeds and rushes, bottlebrush red and wattle gold, Sydney sandstone
     ground: { rk: .5, grass: ['#8A9A4A', '#7A8A42'], fair: ['#9AB05A', '#A6BA66'], greenT: ['#7AA64C', '#86B056'], sand: ['#F0E2B4', '#E6D6A4'], waste: ['#E2D09A', '#D4C28C'] }, mood: 'links', sky: 'proc', amb: 'lakes', water: ['#2A5A58', '#7AB0A8'] },
+  // v11: Pebble Beach Golf Links. Monterey Peninsula: Poa greens, kikuyu-rye rough, bright California sand, gnarled Monterey cypress, ice plant on the cliffs, the Pacific in bounds (back 'pacific': the open sea all round, below the land)
+  pebble: { mix: [.62, .3, .08], leaf: ['#2E4A30', '#3A5636', '#4A6440', '#6E7A48'], pine: [.34, .26, .18], flowers: ['#E8508A', '#F2C230', '#FFFFFF', '#C64A9A'], mark: 'hut', marks: { pb9: 'clubhouse', pbf1: 'clubhouse' }, back: 'pacific', shrub: '#5E7A3A', rocks: 40,
+    ground: { rk: .45, grass: ['#5E8240', '#6A8C48'], fair: ['#7CAE4E', '#88B858'], greenT: ['#6AA64A', '#76B054'], sand: ['#F2EAD2', '#E8DEC2'], waste: ['#B9A27A', '#A8926C'], rock: ['#7E766A', '#696258'] }, mood: 'pacific', sky: 'proc', amb: 'clifftop', water: ['#1E5E7E', '#7EC0D2'], fog: '#D4E2EA' },
   desert:    { mix: [.1, .5, .4], leaf: ['#7E8F55', '#93A266', '#6B7A45', '#A9A878'], pine: [.2, .22, .3], flowers: ['#E8A23A', '#D9534F', '#F2D16B'], mark: 'adobe', back: 'mesas', shrub: '#8A8A5A', rocks: 110, cacti: 1,
     ground: { grass: ['#C9A878', '#B8956A'], fair: ['#7FA34E', '#8CAE58'], greenT: ['#6E9E48', '#79A852'], sand: ['#E6C49A', '#DDB88C'], waste: ['#D2AD80', '#C29C70'] }, mood: 'desert', sky: 'proc', amb: 'desert', water: ['#2E7C8C', '#A8D8E0'] },
   clifftop:  { mix: [.6, .3, .1], leaf: ['#3E5A3A', '#4C6A3E', '#5E7444'], pine: [.33, .26, .2], flowers: ['#F2C230', '#FFFFFF', '#E7A3C4'], mark: 'lighthouse', back: 'cliffs', shrub: '#55663A', gorse: 1, rocks: 50,
@@ -407,6 +410,9 @@ export function* dressSteps(world, H, G, desat) {
         const g = new THREE.ConeGeometry(r, h, 9, 4), q = g.attributes.position; for (let k = 0; k < q.count; k++) { const yy = q.getY(k) / h + .5, j = (1 - yy) * .22 * (Math.sin(k * 7.3 + i) * .5 + .5); q.setX(k, q.getX(k) * (1 + j)); q.setZ(k, q.getZ(k) * (1 + j * .7)); q.setY(k, q.getY(k) + (yy > .05 && yy < .95 ? Math.sin(k * 3.1 + i) * h * .04 : 0)); } g.computeVertexNormals();
         parts.push(part(g, tint(i % 2 ? '#4E6270' : '#5C6F7C'), mt(x, pb + h / 2, -y, 1, 1, 1, rnd() * 3)));
         const sn = new THREE.ConeGeometry(r * (AL ? .5 : .36), h * (AL ? .5 : .36), 9, 1); parts.push(part(sn, tint('#FFFFFF'), mt(x, pb + h * (AL ? .75 : .82) + 1, -y, 1, 1, 1, rnd() * 3))); } }
+    if (T.back === 'pacific') { const r = new THREE.RingGeometry(1, 5500, 64, 12), q = r.attributes.position, cl = new Float32Array(q.count * 3), A = C('#1E5E7E'), B = C('#B2CFDC'), t = new THREE.Color();   // v11 Pebble Beach: the open Pacific all round, under the land (the in-bounds sea shelves to -10 m, below it)
+      for (let k = 0; k < q.count; k++) { t.copy(A).lerp(B, Math.pow(Math.hypot(q.getX(k), q.getY(k)) / 5500, .6)); cl[k * 3] = t.r; cl[k * 3 + 1] = t.g; cl[k * 3 + 2] = t.b; } r.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+      r.rotateX(-Math.PI / 2); r.translate(cx, -6, -cy); G.add(new THREE.Mesh(r, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }))); }
     if (T.back === 'sea') { const g = new THREE.CircleGeometry(2400, 48, -1.2, 2.4); g.rotateX(-Math.PI / 2); g.dispose();   // v3o: a sea that reaches the horizon, deep inshore to pale at the skyline, never fogged
       const sa = world.cliff ? world.cliff.ang : Math.atan2(H.cup[0] - cx, H.cup[1] - cy), r = new THREE.RingGeometry(1, 5500, 64, 12, Math.PI / 2 - sa - 1.3, 2.6), q = r.attributes.position, cl = new Float32Array(q.count * 3), SM = themeKey(H) === 'saltmarsh', A = C(SM ? '#24566A' : '#3A7298'), B = C(SM ? '#AFC6D2' : '#B4CEDA'), t = new THREE.Color();   // swing-atmosphere: Saltmarsh's sea matches its sea in bounds (world.js uSeaD)
       for (let k = 0; k < q.count; k++) { t.copy(A).lerp(B, Math.pow(Math.hypot(q.getX(k), q.getY(k)) / 5500, .6)); cl[k * 3] = t.r; cl[k * 3 + 1] = t.g; cl[k * 3 + 2] = t.b; } r.setAttribute('color', new THREE.BufferAttribute(cl, 3));
@@ -478,13 +484,14 @@ export function decorTick(world, t) { if (world.decor) for (const f of world.dec
 // or cool cast per leaf mass (some turn early in autumn); aLeaf marks leaves (tinted per instance) against bark (kept as painted).
 const ENVB = w => f => f < .26 || f > .98 ? 0 : w * Math.sqrt(Math.max(0, 1 - ((f - .62) / .36) ** 2)); // broadleaf / birch crown (sim.js)
 const ENV = f => f < .2 ? 0 : Math.max(f <= .8 ? 1.15 * (.8 - f) / .6 : 0, f >= .555 ? .8 * (1.005 - f) / .45 : 0);
-export const treeStyle = H => { const c = H && H.spec && H.spec.course; return c === 'saltmarsh' ? 'links' : c === 'heron' ? 'heath' : c === 'alpine' ? 'alpine' : c === 'augusta' ? 'augusta' : c === 'lakes' ? 'lakes' : 'park'; };   // v10b: Augusta and The Lakes draw their own species   // by the course (Longwater's holes borrow old themes)
+export const treeStyle = H => { const c = H && H.spec && H.spec.course; return c === 'saltmarsh' ? 'links' : c === 'heron' ? 'heath' : c === 'alpine' ? 'alpine' : c === 'augusta' ? 'augusta' : c === 'lakes' ? 'lakes' : c === 'pebble' || c === 'pebble_front' ? 'pebble' : 'park'; };   // v10b: Augusta and The Lakes draw their own species   // by the course (Longwater's holes borrow old themes)
 // the species per sim kind (0 conifer, 1 broadleaf, 2 birch) and per variant (near shapes; the far shape is variant 0's plan)
 const SPECIES = { park: [['scots', 'scots', 'scots'], ['oak', 'beech', 'oak'], ['birch', 'birch', 'birch']],
   heath: [['scots', 'scots', 'scots'], ['heathoak', 'heathoak', 'beech'], ['birch', 'birch', 'birch']],
   alpine: [['spruce', 'spruce', 'larch'], ['beech', 'beech', 'beech'], ['birch', 'birch', 'birch']],
   augusta: [['scots', 'scots', 'scots'], ['heathoak', 'beech', 'heathoak'], ['birch', 'beech', 'birch']],
   lakes: [['scots', 'scots', 'scots'], ['gum', 'paperbark', 'gum'], ['paperbark', 'paperbark', 'gum']],   // v10b: Sydney: eucalypt (gum) and pale, papery-barked melaleuca
+  pebble: [['cypress', 'seapine', 'cypress'], ['cypress', 'cypress', 'scrub'], ['scrub', 'buckthorn', 'scrub']],   // v11 Pebble Beach: the Monterey cypress (gnarled, wind-flattened) and Monterey pine, coastal scrub
   links: [['seapine', 'seapine', 'seapine'], ['scrub', 'scrub', 'scrub'], ['buckthorn', 'buckthorn', 'buckthorn']] };
 const KITS = {};
 export function treeKit(seed = 1, style = 'park') { const it = treeKitSteps(seed, style); let r; while (!(r = it.next()).done); return r.value; }
@@ -568,6 +575,8 @@ export function* treeKitSteps(seed = 1, style = 'park') { const key = style + se
     gum: lo => broad({ w: 1, r0: .07, r1: .035, th: .62, bark: '#D6CEBE', top: '#C4B6A0', roots: 3, n: 9, f0: .55, f1: .94, rin: .4, rout: .9, s0: .2, s1: .34, fl: .6, h0: .9, hd: .2, skirt: 0, limbs: 4, cap: .3, lean: .08 }, lo),
     scrub: lo => broad({ w: 1.1, r0: .08, r1: .05, th: .32, bark: '#4E4236', roots: 3, n: 14, f0: .32, f1: .74, rin: .4, rout: .95, s0: .2, s1: .32, fl: .5, h0: .76, hd: .22, skirt: 4, limbs: 4, cap: 0, lean: .32 }, lo),
     buckthorn: lo => broad({ w: .8, r0: .045, r1: .025, th: .4, bark: '#6A5E50', roots: 2, n: 12, f0: .34, f1: .8, rin: .35, rout: .95, s0: .16, s1: .26, fl: .62, h0: .88, hd: .22, skirt: 3, limbs: 3, cap: 0, lean: .2 }, lo),
+    // v11 Pebble Beach: a Monterey cypress: a thick, gnarled, leaning trunk and wide, flat, layered pads swept downwind
+    cypress: lo => broad({ w: 1.35, r0: .1, r1: .05, th: .5, bark: '#6A5A4C', top: '#7E6E5E', roots: 5, n: 14, f0: .5, f1: .88, fk: .7, rin: .45, rout: 1, s0: .22, s1: .34, fl: .38, ax: 1.3, h0: .62, hd: .16, skirt: 0, limbs: 6, cap: 0, lean: .34, bend: .022 }, lo),
     scots: lo => pads({ n: 14, lean: 0 }, lo),
     seapine: lo => pads({ n: 12, lean: .18 }, lo),
     spruce: lo => tiers({ n: 9, w: .9, th: .2, droop: .2, h0: .72, hk: .045, bark: '#4E4034', limbs: false }, lo),

@@ -8,7 +8,8 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), MAX_STEM = 2;
 const STEMS = ['bun', 'hop', 'hare', 'rabbit', 'carrot', 'warren', 'burrow', 'nibbl', 'grass', 'paw', 'whisk', 'ear', 'fluff', 'snout', 'graz', 'lettuce', 'clover', 'thump'];
 const IGNORE = new Set(['mp', 'pro', 'de', 'ms', 'ab', 'red', 'white', 'the', 'and', 'of']); // model codes, particles and colours
-const SHARE_OK = new Set(['fir', 'dogwood', 'flowering', 'tea']); // official Augusta hole names (Nelson 2026-12-01 and 12-02): 'Chinese Fir' shares fir with the shipped Fir Corner;
+const SHARE_OK = new Set(['fir', 'dogwood', 'flowering', 'tea', 'beach']); // v11: 'Pebble Beach' is the real course's name (it shares beach with Saltmarsh's Raised Beach)
+// official Augusta hole names (Nelson 2026-12-01 and 12-02): 'Chinese Fir' shares fir with the shipped Fir Corner;
 // the front nine's Pink Dogwood (White Dogwood), Flowering Peach and Flowering Crab Apple, and Tea Olive (The Vicarage Tea Interval) are the club's own names
 const nine = n => n.replace(/\s*·\s*(Front|Back) 9$/i, ''); // v10c: 'Augusta National · Front 9' and '· Back 9' are two nines of one course, one name
 
